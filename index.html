@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SAT Pro — Gestión de Reparaciones y Recepción</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #18181b;
+    }
+    .primary-btn {
+      background-color: #e87a00;
+      transition: background-color 0.15s ease, transform 0.05s ease;
+    }
+    .primary-btn:hover:not(:disabled) {
+      background-color: #c86800;
+    }
+    .primary-btn:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+    .input-sat {
+      border: 1px solid #cbd5e1;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input-sat:focus {
+      outline: none;
+      border-color: #e87a00;
+      box-shadow: 0 0 0 3px rgba(232, 122, 0, 0.18);
+    }
+    .nav-tab {
+      transition: all 0.15s ease;
+      border-bottom: 2px solid transparent;
+    }
+    .nav-tab.active {
+      color: #e87a00;
+      border-bottom-color: #e87a00;
+      background-color: #fff7ed;
+    }
+    .dropdown-panel {
+      box-shadow: 0 10px 25px -5px rgba(24, 24, 27, 0.14), 0 8px 10px -6px rgba(24, 24, 27, 0.08);
+    }
+    .filter-pill.active {
+      background-color: #18181b;
+      color: #ffffff;
+      border-color: #18181b;
+    }
+    /* Estilos de impresión solo para el resguardo */
+    .resguardo-toggle.active {
+      background-color: #e87a00;
+      color: #ffffff;
+      border-color: #e87a00;
+    }
+    @media print {
+      @page {
+        margin: 12mm;
+      }
+      body * {
+        visibility: hidden !important;
+      }
+      #printArea, #printArea * {
+        visibility: visible !important;
+      }
+      #printArea {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+      }
+      body.print-ticket #printAreaTicket {
+        max-width: 80mm !important;
+        margin: 0 auto !important;
+        padding: 4mm !important;
+      }
+      body.print-a4 #printAreaA4 {
+        width: 100% !important;
+        padding: 4mm !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- CABECERA PRINCIPAL -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-[#e87a00] text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+            SAT
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold text-[#18181b] leading-tight">SAT Pro — Servicio Técnico Móvil</h1>
+            <p class="text-[11px] text-[#4b5563]">Gestión de reparaciones, recepción y resguardos</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          <span id="estadoSyncSheets" class="text-[11px] font-mono text-[#4b5563] bg-[#f8fafc] border border-slate-200 px-2.5 py-1.5 rounded-lg" title="Estado de sincronización con Google Sheets">
+            Sync: manual/10m
+          </span>
+          <button type="button" id="btnSyncSheets" onclick="sincronizarTodoConSheets(false)" class="text-xs font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/40 px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer">
+            <svg id="iconoSyncSheets" class="w-3.5 h-3.5 text-[#e87a00]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15"/></svg>
+            Sincronizar Sheets
+            <span id="puntoSyncVerde" class="hidden w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200 shrink-0" title="Sincronizado con Google Sheets"></span>
+          </button>
+          <button type="button" onclick="abrirModalConfigEmpresa()" class="text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-[#4b5563]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+            Datos Empresa
+          </button>
+          <button type="button" onclick="exportarBackupJSON()" class="text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-[#4b5563]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 12l-4-4m4 4l4-4M4 20h16"/></svg>
+            Backup JSON
+          </button>
+          <button type="button" onclick="document.getElementById('inputImportarBackup').click()" class="text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-[#4b5563]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0-12l4 4m-4-4l-4 4M4 20h16"/></svg>
+            Importar JSON
+          </button>
+          <input type="file" id="inputImportarBackup" accept="application/json,.json" onchange="importarBackupJSON(event)" class="hidden">
+        </div>
+      </div>
+
+      <!-- NAVEGACIÓN PRINCIPAL -->
+      <nav class="flex gap-1 overflow-x-auto -mb-px" aria-label="Secciones SAT">
+        <button type="button" id="nav-ordenes" onclick="cambiarVista('ordenes')" class="nav-tab active px-4 py-2.5 text-sm font-semibold text-[#4b5563] whitespace-nowrap rounded-t-lg flex items-center gap-2">
+          Órdenes <span id="badge-total-ordenes" class="text-xs bg-slate-200 text-[#18181b] px-2 py-0.5 rounded-full font-mono">0</span>
+        </button>
+        <button type="button" id="nav-clientes" onclick="cambiarVista('clientes')" class="nav-tab px-4 py-2.5 text-sm font-semibold text-[#4b5563] whitespace-nowrap rounded-t-lg flex items-center gap-2">
+          Clientes <span id="badge-total-clientes" class="text-xs bg-slate-200 text-[#18181b] px-2 py-0.5 rounded-full font-mono">0</span>
+        </button>
+        <button type="button" id="nav-maquinas" onclick="cambiarVista('maquinas')" class="nav-tab px-4 py-2.5 text-sm font-semibold text-[#4b5563] whitespace-nowrap rounded-t-lg flex items-center gap-2">
+          Máquinas <span id="badge-total-maquinas" class="text-xs bg-slate-200 text-[#18181b] px-2 py-0.5 rounded-full font-mono">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5 no-print">
+
+    <!-- RESUMEN RÁPIDO / KPIs -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Resumen de taller">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-[#4b5563] uppercase tracking-wider">Pendientes / Activas</p>
+          <p id="kpi-pendientes" class="text-2xl font-bold text-[#18181b] mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-[#f8fafc] border border-slate-200 text-[#18181b] flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"/></svg>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-[#c86800] uppercase tracking-wider">Esperando repuesto</p>
+          <p id="kpi-repuesto" class="text-2xl font-bold text-[#e87a00] mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-[#fff7ed] border border-[#e87a00]/30 text-[#e87a00] flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5 12 2.25 3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Reparadas</p>
+          <p id="kpi-reparadas" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-[#18181b] uppercase tracking-wider">Facturado (Pagado)</p>
+          <p id="kpi-facturado" class="text-2xl font-bold text-[#e87a00] mt-1">0,00 €</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-[#fff7ed] border border-[#e87a00]/30 text-[#e87a00] flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z"/></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- VISTA 1: NUEVA ORDEN DE TRABAJO                       -->
+    <!-- ===================================================== -->
+    <section id="vista-nueva" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-5 sm:p-7">
+      <div class="border-b border-slate-200 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold text-[#18181b]">Recepción de Equipo — Nueva Orden</h2>
+          <p class="text-sm text-[#4b5563] mt-0.5">Selecciona o crea cliente y máquina, registra el checklist de entrada y genera el resguardo.</p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <button type="button" onclick="cambiarVista('ordenes')" class="text-xs font-medium bg-white hover:bg-slate-100 text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition">
+            ← Volver a Órdenes
+          </button>
+          <button type="button" onclick="limpiarFormularioOrden()" class="text-xs font-medium bg-[#f8fafc] hover:bg-slate-200 text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition">
+            Limpiar formulario
+          </button>
+        </div>
+      </div>
+
+      <!-- BANNER DE ÉXITO CON ACCESO DIRECTO A RESGUARDO Y WHATSAPP -->
+      <div id="bannerExitoOrden" class="hidden mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p id="bannerExitoTitulo" class="text-sm font-bold text-emerald-900"></p>
+          <p id="bannerExitoSub" class="text-xs text-emerald-800 mt-0.5 font-mono"></p>
+          <p id="bannerCopiaFeedback" class="hidden text-[11px] font-semibold text-emerald-900 mt-1"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btnBannerResguardo" class="text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 rounded-lg shadow-sm transition">
+            Imprimir Resguardo
+          </button>
+          <button type="button" id="btnBannerCopiarEnlace" class="text-xs font-semibold bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-3 py-2 rounded-lg transition">
+            Copiar enlace QR
+          </button>
+          <a id="btnBannerWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg shadow-sm transition inline-block">
+            Avisar WhatsApp
+          </a>
+          <button type="button" onclick="cambiarVista('ordenes')" class="text-xs font-semibold bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-3.5 py-2 rounded-lg transition">
+            Ver en Órdenes
+          </button>
+        </div>
+      </div>
+
+      <!-- ALERTA DE ERROR -->
+      <div id="bannerErrorOrden" class="hidden mb-6 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800"></div>
+
+      <form id="formOrden" onsubmit="crearOrden(event)" class="space-y-6" novalidate>
+
+        <!-- FILA 1: CLIENTE + MÁQUINA -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+          <!-- 1. CAMPO CLIENTE -->
+          <div>
+            <label for="busquedaCliente" class="block text-xs font-bold uppercase tracking-wider text-[#e87a00] mb-1.5">
+              1. Cliente *
+            </label>
+
+            <div id="chipCliente" class="hidden items-center justify-between gap-2 bg-[#fff7ed] border border-[#e87a00]/30 rounded-lg px-3.5 py-2.5">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span id="chipClienteId" class="text-[11px] font-mono font-bold bg-[#ffedd5] text-[#c86800] px-1.5 py-0.5 rounded"></span>
+                  <span id="chipClienteNombre" class="text-sm font-semibold text-[#18181b] truncate"></span>
+                </div>
+                <p id="chipClienteTel" class="text-xs text-[#4b5563] font-mono mt-0.5"></p>
+              </div>
+              <button type="button" onclick="deseleccionarCliente()" class="text-xs font-semibold text-[#c86800] hover:text-red-600 hover:bg-white px-2.5 py-1 rounded-md border border-transparent hover:border-slate-200 transition">
+                Cambiar
+              </button>
+            </div>
+
+            <div id="wrapperCliente" class="relative">
+              <input
+                type="text"
+                id="busquedaCliente"
+                autocomplete="off"
+                placeholder="Buscar por nombre, teléfono o ID..."
+                onfocus="abrirDropdownCliente()"
+                oninput="filtrarClientes()"
+                class="input-sat w-full pl-3.5 pr-9 py-2.5 text-sm rounded-lg bg-white"
+              >
+              <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.05 6.05a7.5 7.5 0 0 0 10.6 10.6Z"/></svg>
+              <div id="dropdownCliente" class="dropdown-panel hidden absolute z-30 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-lg max-h-64 overflow-y-auto"></div>
+            </div>
+            <input type="hidden" id="clienteSeleccionadoId">
+          </div>
+
+          <!-- 2. CAMPO MÁQUINA -->
+          <div>
+            <label for="busquedaMaquina" class="block text-xs font-bold uppercase tracking-wider text-[#e87a00] mb-1.5">
+              2. Máquina / Equipo *
+            </label>
+
+            <div id="chipMaquina" class="hidden items-center justify-between gap-2 bg-[#f8fafc] border border-slate-300 rounded-lg px-3.5 py-2.5">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span id="chipMaquinaSerie" class="text-[11px] font-mono font-bold bg-[#18181b] text-white px-1.5 py-0.5 rounded"></span>
+                  <span id="chipMaquinaNombre" class="text-sm font-semibold text-[#18181b] truncate"></span>
+                </div>
+                <p id="chipMaquinaOwner" class="text-xs text-[#4b5563] mt-0.5"></p>
+              </div>
+              <button type="button" onclick="deseleccionarMaquina()" class="text-xs font-semibold text-[#18181b] hover:text-red-600 hover:bg-white px-2.5 py-1 rounded-md border border-transparent hover:border-slate-200 transition">
+                Cambiar
+              </button>
+            </div>
+
+            <div id="wrapperMaquina" class="relative">
+              <input
+                type="text"
+                id="busquedaMaquina"
+                autocomplete="off"
+                placeholder="Buscar por IMEI/Serie, marca o modelo..."
+                onfocus="abrirDropdownMaquina()"
+                oninput="filtrarMaquinas()"
+                class="input-sat w-full pl-3.5 pr-9 py-2.5 text-sm rounded-lg bg-white"
+              >
+              <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.05 6.05a7.5 7.5 0 0 0 10.6 10.6Z"/></svg>
+              <div id="dropdownMaquina" class="dropdown-panel hidden absolute z-20 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-lg max-h-64 overflow-y-auto"></div>
+            </div>
+            <input type="hidden" id="maquinaSeleccionadaSerie">
+          </div>
+        </div>
+
+        <!-- 3. CHECKLIST DE ENTRADA Y ACCESORIOS -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#e87a00] mb-2.5">3. Checklist de Estado de Entrada</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="checklist" value="Enciende" checked class="rounded text-[#e87a00] focus:ring-[#e87a00]"> Enciende
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="checklist" value="Táctil OK" class="rounded text-[#e87a00] focus:ring-[#e87a00]"> Táctil OK
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="checklist" value="Cámaras OK" class="rounded text-[#e87a00] focus:ring-[#e87a00]"> Cámaras OK
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="checklist" value="Carga OK" class="rounded text-[#e87a00] focus:ring-[#e87a00]"> Carga OK
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="checklist" value="Altavoz/Mic OK" class="rounded text-[#e87a00] focus:ring-[#e87a00]"> Altavoz/Mic OK
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#c86800] bg-[#fff7ed] border border-[#e87a00]/30 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="checklist" value="Golpes/Grietas" class="rounded text-[#e87a00] focus:ring-[#e87a00]"> Golpes/Grietas
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-red-800 bg-red-50 border border-red-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="checklist" value="Humedad" class="rounded text-red-600 focus:ring-red-500"> Humedad
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#e87a00] mb-2.5">4. Accesorios Entregados</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="accesorios" value="Sin accesorios" checked onchange="toggleSinAccesorios(this)" class="rounded text-[#e87a00]"> Sin accesorios
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="accesorios" value="Funda" onchange="desmarcarSinAccesorios()" class="rounded text-[#e87a00]"> Funda
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="accesorios" value="SIM" onchange="desmarcarSinAccesorios()" class="rounded text-[#e87a00]"> SIM
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="accesorios" value="Tarjeta SD" onchange="desmarcarSinAccesorios()" class="rounded text-[#e87a00]"> Tarjeta SD
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium text-[#18181b] bg-[#f8fafc] border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer hover:bg-[#fff7ed]">
+                <input type="checkbox" name="accesorios" value="Cargador" onchange="desmarcarSinAccesorios()" class="rounded text-[#e87a00]"> Cargador
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. DATOS DE LA ORDEN -->
+        <div class="pt-4 border-t border-slate-100 space-y-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[#e87a00]">5. Detalles de la Reparación y Presupuesto</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="pin" class="block text-sm font-semibold text-slate-800 mb-1">PIN / Patrón / Código</label>
+              <input type="text" id="pin" placeholder="Opcional (ej. 1234 o patrón en L)" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg bg-white">
+            </div>
+            <div>
+              <label for="presupuesto" class="block text-sm font-semibold text-slate-800 mb-1">Presupuesto estimado (€)</label>
+              <input type="number" step="0.01" min="0" id="presupuesto" placeholder="Ej. 89.00" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg bg-white font-mono">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div>
+              <label for="averia" class="block text-sm font-semibold text-slate-800 mb-1">Avería reportada *</label>
+              <textarea id="averia" required rows="3" placeholder="Describe el fallo indicado por el cliente..." class="input-sat w-full px-3 py-2.5 text-sm rounded-lg bg-white resize-y"></textarea>
+            </div>
+            <div>
+              <label for="notasRecepcion" class="block text-sm font-semibold text-slate-800 mb-1">Notas de recepción (estética / observaciones)</label>
+              <textarea id="notasRecepcion" rows="3" placeholder="Opcional: rayones en marco, sin tornillo inferior, etc." class="input-sat w-full px-3 py-2.5 text-sm rounded-lg bg-white resize-y"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="submit" class="primary-btn w-full sm:w-auto px-8 py-3 text-white font-semibold text-sm sm:text-base rounded-lg shadow-sm cursor-pointer">
+            Crear Orden de Trabajo
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- VISTA 2: GESTOR DE ÓRDENES                            -->
+    <!-- ===================================================== -->
+    <section id="vista-ordenes" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-200 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <h2 class="text-lg font-bold text-slate-900">Órdenes de Trabajo</h2>
+            <button type="button" onclick="cambiarVista('nueva')" class="primary-btn text-xs font-semibold text-white px-3.5 py-2 rounded-lg shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
+              + Nueva Reparación
+            </button>
+          </div>
+          <div class="relative w-full sm:w-80">
+            <input type="text" id="buscarOrdenes" oninput="renderizarOrdenes()" placeholder="Buscar por Nº Orden, IMEI, Nombre, Tel..." class="input-sat w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-slate-50 focus:bg-white">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.05 6.05a7.5 7.5 0 0 0 10.6 10.6Z"/></svg>
+          </div>
+        </div>
+
+        <!-- Filtros rápidos por estado -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="setFiltroEstado('Todas')" data-filtro="Todas" class="filter-pill active text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Todas</button>
+          <button type="button" onclick="setFiltroEstado('Activas')" data-filtro="Activas" class="filter-pill text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Activas</button>
+          <button type="button" onclick="setFiltroEstado('Esperando repuesto')" data-filtro="Esperando repuesto" class="filter-pill text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Esperando repuesto</button>
+          <button type="button" onclick="setFiltroEstado('Reparado')" data-filtro="Reparado" class="filter-pill text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Reparadas</button>
+          <button type="button" onclick="setFiltroEstado('Entregado')" data-filtro="Entregado" class="filter-pill text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Entregadas</button>
+          <button type="button" onclick="setFiltroEstado('Sin reparación')" data-filtro="Sin reparación" class="filter-pill text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Sin reparación</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider">
+              <th class="py-3 px-4 font-semibold">QR</th>
+              <th class="py-3 px-4 font-semibold">Orden / Fecha</th>
+              <th class="py-3 px-4 font-semibold">Cliente</th>
+              <th class="py-3 px-4 font-semibold">Equipo / IMEI</th>
+              <th class="py-3 px-4 font-semibold">Estado / Pago</th>
+              <th class="py-3 px-4 font-semibold text-right">Importe</th>
+              <th class="py-3 px-4 font-semibold text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-ordenes" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- VISTA 3: CLIENTES                                     -->
+    <!-- ===================================================== -->
+    <section id="vista-clientes" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 class="text-lg font-bold text-slate-900">Clientes Registrados</h2>
+        <div class="flex gap-2">
+          <input type="text" id="buscarClientesTabla" oninput="renderizarClientes()" placeholder="Buscar cliente..." class="input-sat px-3 py-1.5 text-sm rounded-lg bg-slate-50 focus:bg-white w-full sm:w-64">
+          <button type="button" onclick="abrirModalNuevoCliente(true)" class="primary-btn text-xs font-semibold text-white px-3.5 py-2 rounded-lg whitespace-nowrap">+ Nuevo Cliente</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider">
+              <th class="py-3 px-4 font-semibold">ID_Cliente</th>
+              <th class="py-3 px-4 font-semibold">Nombre</th>
+              <th class="py-3 px-4 font-semibold">Teléfono</th>
+              <th class="py-3 px-4 font-semibold">Email</th>
+              <th class="py-3 px-4 font-semibold text-center">Equipos</th>
+              <th class="py-3 px-4 font-semibold text-center">Órdenes</th>
+              <th class="py-3 px-4 font-semibold">Alta</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-clientes" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- VISTA 4: MÁQUINAS                                     -->
+    <!-- ===================================================== -->
+    <section id="vista-maquinas" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 class="text-lg font-bold text-slate-900">Máquinas / Equipos</h2>
+        <div class="flex gap-2">
+          <input type="text" id="buscarMaquinasTabla" oninput="renderizarMaquinas()" placeholder="Buscar IMEI, marca, modelo..." class="input-sat px-3 py-1.5 text-sm rounded-lg bg-slate-50 focus:bg-white w-full sm:w-64">
+          <button type="button" onclick="abrirModalNuevaMaquina(true)" class="primary-btn text-xs font-semibold text-white px-3.5 py-2 rounded-lg whitespace-nowrap">+ Nueva Máquina</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider">
+              <th class="py-3 px-4 font-semibold">Num_Serie_IMEI</th>
+              <th class="py-3 px-4 font-semibold">Marca / Modelo</th>
+              <th class="py-3 px-4 font-semibold">Propietario</th>
+              <th class="py-3 px-4 font-semibold text-center">Órdenes</th>
+              <th class="py-3 px-4 font-semibold">Fecha_Alta</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-maquinas" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================== -->
+  <!-- MODAL: ALTA DE NUEVO CLIENTE                          -->
+  <!-- ===================================================== -->
+  <div id="modalCliente" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden" role="dialog" aria-modal="true">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-900">Alta de Nuevo Cliente</h3>
+        <button type="button" onclick="cerrarModal('modalCliente')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/70 transition">✕</button>
+      </div>
+      <form id="formNuevoCliente" onsubmit="guardarNuevoCliente(event)" class="p-5 space-y-4">
+        <div>
+          <label for="nuevoCliNombre" class="block text-sm font-semibold text-slate-800 mb-1">Nombre y apellidos *</label>
+          <input type="text" id="nuevoCliNombre" required placeholder="Ej. Ana Torres" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg">
+        </div>
+        <div>
+          <label for="nuevoCliTelefono" class="block text-sm font-semibold text-slate-800 mb-1">Teléfono *</label>
+          <input type="tel" id="nuevoCliTelefono" required placeholder="Ej. 655443322" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg font-mono">
+        </div>
+        <div>
+          <label for="nuevoCliEmail" class="block text-sm font-semibold text-slate-800 mb-1">Email</label>
+          <input type="email" id="nuevoCliEmail" placeholder="cliente@ejemplo.com" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg">
+        </div>
+        <div id="errorModalCliente" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="cerrarModal('modalCliente')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+          <button type="submit" class="primary-btn px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-sm">Guardar Cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL: ALTA DE NUEVA MÁQUINA                          -->
+  <!-- ===================================================== -->
+  <div id="modalMaquina" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden" role="dialog" aria-modal="true">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-900">Alta de Nueva Máquina / Equipo</h3>
+        <button type="button" onclick="cerrarModal('modalMaquina')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/70 transition">✕</button>
+      </div>
+      <form id="formNuevaMaquina" onsubmit="guardarNuevaMaquina(event)" class="p-5 space-y-4">
+        <div id="avisoVinculoCliente" class="text-xs bg-blue-50 text-blue-800 border border-blue-200 rounded-lg px-3 py-2"></div>
+        <div>
+          <label for="nuevaMaqSerie" class="block text-sm font-semibold text-slate-800 mb-1">Número de Serie / IMEI *</label>
+          <input type="text" id="nuevaMaqSerie" oninput="validarFormatoIMEI()" required placeholder="Ej. 865432109876543" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg font-mono uppercase">
+          <p id="avisoFormatoIMEI" class="text-[11px] text-slate-500 mt-1">Se admiten IMEI de 15 dígitos numéricos o números de serie alfanuméricos.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="nuevaMaqMarca" class="block text-sm font-semibold text-slate-800 mb-1">Marca *</label>
+            <input type="text" id="nuevaMaqMarca" required placeholder="Ej. Xiaomi" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg">
+          </div>
+          <div>
+            <label for="nuevaMaqModelo" class="block text-sm font-semibold text-slate-800 mb-1">Modelo *</label>
+            <input type="text" id="nuevaMaqModelo" required placeholder="Ej. Redmi Note 13" class="input-sat w-full px-3 py-2.5 text-sm rounded-lg">
+          </div>
+        </div>
+        <div id="errorModalMaquina" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="cerrarModal('modalMaquina')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+          <button type="submit" class="primary-btn px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-sm">Guardar Máquina</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL: EDITAR / FINALIZAR ORDEN                       -->
+  <!-- ===================================================== -->
+  <div id="modalEditarOrden" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto" role="dialog" aria-modal="true">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 sticky top-0">
+        <div>
+          <h3 id="tituloModalEditar" class="text-base font-bold text-slate-900">Editar Orden</h3>
+          <p id="subModalEditar" class="text-xs text-slate-500 font-mono"></p>
+        </div>
+        <button type="button" onclick="cerrarModal('modalEditarOrden')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/70 transition">✕</button>
+      </div>
+
+      <form id="formEditarOrden" onsubmit="guardarEdicionOrden(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editNumOrden">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="editEstado" class="block text-sm font-semibold text-slate-800 mb-1">Estado de la orden</label>
+            <select id="editEstado" class="input-sat w-full px-3 py-2 text-sm rounded-lg bg-white">
+              <option value="Recibido">Recibido</option>
+              <option value="En diagnóstico">En diagnóstico</option>
+              <option value="Esperando repuesto">Esperando repuesto</option>
+              <option value="Reparado">Reparado (Finalizada)</option>
+              <option value="Entregado">Entregado (Cerrada)</option>
+              <option value="Sin reparación">Sin reparación (Cerrada)</option>
+            </select>
+          </div>
+          <div>
+            <label for="editPago" class="block text-sm font-semibold text-slate-800 mb-1">Estado de pago</label>
+            <select id="editPago" class="input-sat w-full px-3 py-2 text-sm rounded-lg bg-white">
+              <option value="No pagado">No pagado</option>
+              <option value="A cuenta">A cuenta</option>
+              <option value="Pagado">Pagado</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="editImporte" class="block text-sm font-semibold text-slate-800 mb-1">Importe final (€)</label>
+          <input type="number" step="0.01" min="0" id="editImporte" placeholder="0.00" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono">
+        </div>
+
+        <div>
+          <label for="editSolucion" class="block text-sm font-semibold text-slate-800 mb-1">Solución empleada / Piezas sustituidas</label>
+          <textarea id="editSolucion" rows="3" placeholder="Obligatorio al marcar como Reparado o Entregado..." class="input-sat w-full px-3 py-2 text-sm rounded-lg resize-y"></textarea>
+        </div>
+
+        <div>
+          <label for="editNotas" class="block text-sm font-semibold text-slate-800 mb-1">Notas internas del técnico</label>
+          <textarea id="editNotas" rows="2" placeholder="Observaciones internas..." class="input-sat w-full px-3 py-2 text-sm rounded-lg resize-y"></textarea>
+        </div>
+
+        <div id="historialOrdenBox" class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Historial de cambios</p>
+          <ul id="editHistorialLista" class="text-xs text-slate-600 space-y-1 font-mono max-h-24 overflow-y-auto"></ul>
+        </div>
+
+        <div class="bg-[#f8fafc] border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#18181b]">Código QR de la Orden</p>
+            <p id="editQrResumen" class="text-[11px] text-[#4b5563] font-mono truncate mt-0.5"></p>
+          </div>
+          <div id="editQrBox" class="w-16 h-16 bg-white p-1 rounded-md border border-slate-200 shrink-0 flex items-center justify-center"></div>
+        </div>
+
+        <div id="errorModalEditar" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="cerrarModal('modalEditarOrden')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+          <button type="submit" class="primary-btn px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-sm">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL: RESGUARDO DE DEPÓSITO IMPRIMIBLE               -->
+  <!-- ===================================================== -->
+  <div id="modalResguardo" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1px]">
+    <div id="modalResguardoBox" class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[92vh] overflow-y-auto transition-all">
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50 no-print sticky top-0 z-10">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold text-slate-800 mr-1">Resguardo:</span>
+          <button type="button" id="btnFormatoTicket" onclick="cambiarFormatoResguardo('ticket')" class="resguardo-toggle active text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 transition">
+            Ticket 80mm
+          </button>
+          <button type="button" id="btnFormatoA4" onclick="cambiarFormatoResguardo('a4')" class="resguardo-toggle text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 transition">
+            Formato A4
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="imprimirResguardo()" class="primary-btn text-xs font-semibold text-white px-3.5 py-1.5 rounded-lg shadow-sm inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6v-8Z"/></svg>
+            Imprimir
+          </button>
+          <button type="button" onclick="cerrarModal('modalResguardo')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/70">✕</button>
+        </div>
+      </div>
+
+      <!-- ÁREA IMPRIMIBLE -->
+      <div id="printArea">
+
+        <!-- 1. VISTA TICKET TÉRMICO (80mm) -->
+        <div id="printAreaTicket" class="p-6 text-slate-900 text-xs space-y-4">
+          <div class="text-center border-b border-dashed border-slate-400 pb-3">
+            <h3 id="resNombreEmpresa" class="text-base font-bold tracking-tight">SAT PRO — SERVICIO TÉCNICO</h3>
+            <p id="resSubtituloEmpresa" class="text-[11px] text-slate-600">Resguardo de Depósito / Reparación</p>
+            <p id="resContactoEmpresa" class="text-[10px] text-slate-500 mt-0.5"></p>
+            <p id="resNumOrden" class="text-lg font-mono font-bold mt-1.5"></p>
+            <p id="resFecha" class="text-[11px] text-slate-600 font-mono"></p>
+          </div>
+
+          <div class="space-y-1">
+            <p class="font-bold uppercase text-[10px] tracking-wider text-slate-500">Cliente</p>
+            <p id="resClienteNombre" class="font-semibold text-sm"></p>
+            <p id="resClienteTel" class="font-mono text-slate-700"></p>
+          </div>
+
+          <div class="space-y-1 border-t border-dashed border-slate-300 pt-2.5">
+            <p class="font-bold uppercase text-[10px] tracking-wider text-slate-500">Equipo</p>
+            <p id="resEquipoNombre" class="font-semibold text-sm"></p>
+            <p id="resEquipoSerie" class="font-mono text-slate-700"></p>
+          </div>
+
+          <div class="space-y-1 border-t border-dashed border-slate-300 pt-2.5">
+            <p class="font-bold uppercase text-[10px] tracking-wider text-slate-500">Avería reportada</p>
+            <p id="resAveria" class="text-slate-800 whitespace-pre-line"></p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 border-t border-dashed border-slate-300 pt-2.5">
+            <div>
+              <p class="font-bold uppercase text-[10px] tracking-wider text-slate-500">Checklist</p>
+              <p id="resChecklist" class="text-[11px] text-slate-700 mt-0.5"></p>
+            </div>
+            <div>
+              <p class="font-bold uppercase text-[10px] tracking-wider text-slate-500">Accesorios</p>
+              <p id="resAccesorios" class="text-[11px] text-slate-700 mt-0.5"></p>
+            </div>
+          </div>
+
+          <div id="resSolucionBox" class="hidden border-t border-dashed border-slate-300 pt-2.5 space-y-1">
+            <p class="font-bold uppercase text-[10px] tracking-wider text-slate-500">Solución / Trabajo realizado</p>
+            <p id="resSolucion" class="text-slate-800 whitespace-pre-line"></p>
+          </div>
+
+          <div class="border-t border-dashed border-slate-400 pt-2.5 flex justify-between items-center text-sm font-bold">
+            <span id="resImporteLabel">Presupuesto est.:</span>
+            <span id="resImporteValor" class="font-mono"></span>
+          </div>
+
+          <div class="border-t border-dashed border-slate-300 pt-3 text-[10px] text-slate-500 leading-snug">
+            <p class="font-semibold text-slate-700 mb-0.5">Condiciones de depósito:</p>
+            <p id="resCondicionesTicket">1. Es imprescindible presentar este resguardo para la retirada del equipo. 2. El SAT no se hace responsable de la pérdida de datos; se recomienda copia de seguridad previa. 3. Los equipos no retirados en 90 días tras el aviso podrán generar gastos de almacenaje.</p>
+          </div>
+
+          <div class="border-t border-dashed border-slate-300 pt-3 flex items-center justify-between gap-2">
+            <div>
+              <p class="font-bold uppercase text-[9px] tracking-wider text-slate-500">Control QR Orden</p>
+              <p id="resQrTexto" class="font-mono text-[10px] text-slate-700 mt-0.5"></p>
+            </div>
+            <div id="resQrTicket" class="w-16 h-16 bg-white p-0.5 border border-slate-300 shrink-0 flex items-center justify-center"></div>
+          </div>
+        </div>
+
+        <!-- 2. VISTA FORMATO A4 (HOJA COMPLETA) -->
+        <div id="printAreaA4" class="hidden p-7 sm:p-9 text-slate-900 text-xs space-y-5 bg-white">
+          <!-- Cabecera A4 -->
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b-2 border-slate-800 pb-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2.5">
+                <div id="a4LogoBadge" class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0">SAT</div>
+                <div>
+                  <h2 id="a4NombreEmpresa" class="text-lg font-bold tracking-tight text-slate-900 leading-none">SAT PRO — Servicio Técnico Móvil</h2>
+                  <p id="a4SubtituloEmpresa" class="text-[11px] text-slate-500 mt-0.5">Reparación de telefonía móvil, tablets y electrónica</p>
+                </div>
+              </div>
+              <p id="a4DatosFiscalesEmpresa" class="text-[11px] text-slate-600 pt-1 whitespace-pre-line">
+                Calle Ejemplo 123, Local 4 · 28001 Madrid · NIF: B-12345678
+                Tel: 910 000 000 · Email: sat@satpro-ejemplo.es
+              </p>
+            </div>
+
+            <div class="sm:text-right bg-slate-50 border border-slate-300 rounded-lg px-4 py-2.5 shrink-0">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Resguardo de Depósito y Orden</p>
+              <p id="a4NumOrden" class="text-xl font-mono font-bold text-slate-900 mt-0.5"></p>
+              <p id="a4Fecha" class="text-[11px] text-slate-600 font-mono mt-0.5"></p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-4 bg-[#f8fafc] border border-slate-200 rounded-lg px-3.5 py-2">
+            <div class="text-[11px] text-[#4b5563] space-y-0.5 min-w-0">
+              <p class="font-bold uppercase text-[10px] tracking-wider text-[#18181b]">Identificador QR de Seguimiento</p>
+              <p id="a4QrPayload" class="font-mono text-[10px] text-slate-700 break-all"></p>
+            </div>
+            <div id="a4QrBox" class="w-20 h-20 bg-white p-1 border border-slate-300 rounded shrink-0 flex items-center justify-center"></div>
+          </div>
+
+          <!-- Datos Cliente y Equipo -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="border border-slate-300 rounded-lg p-3.5 space-y-1.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">1. Datos del Cliente</p>
+              <p class="text-sm font-bold text-slate-900" id="a4ClienteNombre"></p>
+              <p class="text-xs text-slate-700"><strong>ID Cliente:</strong> <span id="a4ClienteId" class="font-mono"></span></p>
+              <p class="text-xs text-slate-700"><strong>Teléfono:</strong> <span id="a4ClienteTel" class="font-mono"></span></p>
+              <p class="text-xs text-slate-700"><strong>Email:</strong> <span id="a4ClienteEmail"></span></p>
+            </div>
+
+            <div class="border border-slate-300 rounded-lg p-3.5 space-y-1.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">2. Datos del Equipo / Máquina</p>
+              <p class="text-sm font-bold text-slate-900" id="a4EquipoNombre"></p>
+              <p class="text-xs text-slate-700"><strong>IMEI / Nº Serie:</strong> <span id="a4EquipoSerie" class="font-mono"></span></p>
+              <p class="text-xs text-slate-700"><strong>PIN / Patrón:</strong> <span id="a4EquipoPin" class="font-mono"></span></p>
+              <p class="text-xs text-slate-700"><strong>Estado orden:</strong> <span id="a4EstadoOrden" class="font-semibold"></span></p>
+            </div>
+          </div>
+
+          <!-- Avería, Checklist y Accesorios -->
+          <div class="border border-slate-300 rounded-lg p-3.5 space-y-3">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1 mb-1.5">3. Avería Reportada por el Cliente</p>
+              <p id="a4Averia" class="text-xs text-slate-800 whitespace-pre-line leading-relaxed"></p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Checklist de entrada</p>
+                <p id="a4Checklist" class="text-xs text-slate-700 mt-0.5"></p>
+              </div>
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Accesorios entregados</p>
+                <p id="a4Accesorios" class="text-xs text-slate-700 mt-0.5"></p>
+              </div>
+            </div>
+            <div id="a4SolucionBox" class="hidden pt-2 border-t border-slate-200">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Solución empleada / Piezas sustituidas</p>
+              <p id="a4Solucion" class="text-xs text-slate-800 whitespace-pre-line mt-0.5"></p>
+            </div>
+          </div>
+
+          <!-- Presupuesto y Pago -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50 border border-slate-300 rounded-lg px-4 py-3">
+            <div class="text-xs text-slate-700">
+              <strong>Estado de pago:</strong> <span id="a4EstadoPago" class="font-semibold"></span>
+            </div>
+            <div class="text-sm font-bold text-slate-900">
+              <span id="a4ImporteLabel">Presupuesto estimado:</span>
+              <span id="a4ImporteValor" class="font-mono text-base ml-1"></span>
+            </div>
+          </div>
+
+          <!-- Condiciones Generales del SAT (España) -->
+          <div id="a4CondicionesBox" class="border border-slate-300 rounded-lg p-3.5 bg-slate-50/50 space-y-1.5 text-[9.5px] leading-snug text-slate-700">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1 mb-1">Condiciones Generales del Servicio de Asistencia Técnica (SAT)</p>
+            <p><strong>1. Diagnóstico y presupuestos:</strong> Todo equipo depositado para diagnóstico podrá devengar gastos de revisión y presupuesto en caso de no aceptación del mismo, previamente informados al cliente. El presupuesto tendrá una validez de 15 días naturales desde su comunicación.</p>
+            <p><strong>2. Pérdida de datos y copias de seguridad:</strong> Durante la reparación o actualización de software puede producirse la pérdida total o parcial de datos, fotografías, contactos o aplicaciones. Es responsabilidad exclusiva del cliente realizar una copia de seguridad previa. El SAT no se responsabiliza de la pérdida de información.</p>
+            <p><strong>3. Plazos de recogida y almacenaje:</strong> Es imprescindible presentar este resguardo o documento de identidad para retirar el equipo. Transcurrido el plazo de 15 días desde el aviso de finalización o presupuesto sin retirada, se podrán aplicar gastos de almacenaje. Conforme a la normativa vigente, los equipos no reclamados transcurridos 3 meses (90 días) desde su puesta a disposición se considerarán abandonados.</p>
+            <p><strong>4. Garantía de la reparación:</strong> Las reparaciones efectuadas y las piezas sustituidas disponen de garantía conforme a la normativa española de servicios de reparación (mínimo 3 meses sobre la misma avería y pieza sustituida), siempre que el equipo no presente nuevos golpes, manipulación por terceros, humedad o mal uso.</p>
+            <p><strong>5. Equipos mojados o con daños graves:</strong> En dispositivos con daños por líquidos, oxidación, caídas severas o cortocircuitos en placa base, el SAT no garantiza el éxito de la reparación ni el mantenimiento del estado previo al diagnóstico debido a la naturaleza progresiva de la corrosión.</p>
+            <p><strong>6. Protección de datos (RGPD):</strong> Los datos personales facilitados serán tratados por el SAT exclusivamente para la gestión administrativa, técnica y de garantía de la presente orden de trabajo, pudiendo ejercer sus derechos de acceso, rectificación y supresión en la dirección del establecimiento.</p>
+          </div>
+
+          <!-- Firmas -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+            <div class="border border-slate-300 rounded-lg p-3 h-28 flex flex-col justify-between">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Firma del Cliente (Conforme condiciones y depósito)</p>
+              <div class="border-t border-dotted border-slate-400 pt-1 text-[10px] text-slate-500 flex justify-between">
+                <span>Nombre / DNI:</span>
+                <span>Fecha: ____/____/______</span>
+              </div>
+            </div>
+            <div class="border border-slate-300 rounded-lg p-3 h-28 flex flex-col justify-between">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sello y Firma del SAT</p>
+              <div class="border-t border-dotted border-slate-400 pt-1 text-[10px] text-slate-500 flex justify-between">
+                <span>Entregado / Recibido conforme:</span>
+                <span>Fecha: ____/____/______</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL: CONFIGURACIÓN DE DATOS DE LA EMPRESA           -->
+  <!-- ===================================================== -->
+  <div id="modalEmpresa" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-xl max-h-[92vh] overflow-y-auto" role="dialog" aria-modal="true">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 sticky top-0 z-10">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Datos de la Empresa / SAT</h3>
+          <p class="text-xs text-slate-500">Se aplican en resguardos A4/80mm, avisos de WhatsApp y copias de seguridad.</p>
+        </div>
+        <button type="button" onclick="cerrarModal('modalEmpresa')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/70 transition">✕</button>
+      </div>
+
+      <form id="formEmpresa" onsubmit="guardarConfigEmpresa(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="empSiglas" class="block text-xs font-semibold text-slate-800 mb-1">Siglas / Logo *</label>
+            <input type="text" id="empSiglas" maxlength="5" required placeholder="SAT" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono uppercase">
+          </div>
+          <div class="sm:col-span-2">
+            <label for="empNombre" class="block text-xs font-semibold text-slate-800 mb-1">Nombre comercial *</label>
+            <input type="text" id="empNombre" required placeholder="SAT Pro — Servicio Técnico Móvil" class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="empSubtitulo" class="block text-xs font-semibold text-slate-800 mb-1">Especialidad / Subtítulo</label>
+            <input type="text" id="empSubtitulo" placeholder="Reparación de telefonía móvil, tablets y electrónica" class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+          </div>
+          <div>
+            <label for="empNif" class="block text-xs font-semibold text-slate-800 mb-1">NIF / CIF</label>
+            <input type="text" id="empNif" placeholder="B-12345678" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono uppercase">
+          </div>
+        </div>
+
+        <div>
+          <label for="empDireccion" class="block text-xs font-semibold text-slate-800 mb-1">Dirección completa</label>
+          <input type="text" id="empDireccion" placeholder="Calle Ejemplo 123, Local 4 · 28001 Madrid" class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="empTelefono" class="block text-xs font-semibold text-slate-800 mb-1">Teléfono del SAT</label>
+            <input type="tel" id="empTelefono" placeholder="910 000 000" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono">
+          </div>
+          <div>
+            <label for="empEmail" class="block text-xs font-semibold text-slate-800 mb-1">Email de contacto</label>
+            <input type="email" id="empEmail" placeholder="sat@satpro-ejemplo.es" class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+          </div>
+        </div>
+
+        <div>
+          <label for="empCondiciones" class="block text-xs font-semibold text-slate-800 mb-1">Condiciones personalizadas para resguardo A4 (opcional)</label>
+          <textarea id="empCondiciones" rows="4" placeholder="Déjalo vacío para usar las condiciones estándar del SAT en España..." class="input-sat w-full px-3 py-2 text-xs rounded-lg resize-y"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="restaurarDatosEmpresaDefecto()" class="text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg transition">
+            Valores por defecto
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="cerrarModal('modalEmpresa')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+            <button type="submit" class="primary-btn px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-sm">Guardar Empresa</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sat_pro_db_v1';
+    // Si alojas este HTML fuera de Apps Script (ej. GitHub Pages), pega aquí la URL de tu Web App desplegada:
+    const SHEETS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwdydDpdS4BEPZUkrOVyayPZ4fdjUJpVqHZS6gBLJ4zoS16xScWviuCDDwqy69_KdZ3eg/exec';
+    const INTERVALO_SYNC_MS = 10 * 60 * 1000; // 10 minutos
+    let db = { clientes: [], maquinas: [], ordenes: [], empresa: null };
+    let filtroEstadoActual = 'Todas';
+    let modoModalDesdeTabla = { cliente: false, maquina: false };
+    let timerAutoSyncSheets = null;
+    const condicionesA4DefectoHtml = document.getElementById('a4CondicionesBox').innerHTML;
+
+    function construirUrlEstadoCliente(orden, cliente, maquina) {
+      const emp = obtenerEmpresa();
+      const baseDir = window.location.pathname.replace(/[^/]*$/, '');
+      const rutaConsulta = `${window.location.origin}${baseDir}consulta.html`;
+      const params = new URLSearchParams({
+        ot: orden.numOrden || '',
+        estado: orden.estado || '',
+        pago: orden.estadoPago || 'No pagado',
+        equipo: maquina ? `${maquina.marca} ${maquina.modelo}`.trim() : (orden.serie || ''),
+        serie: orden.serie || '',
+        cliente: cliente ? cliente.nombre : (orden.idCliente || ''),
+        averia: orden.averia || '',
+        solucion: orden.solucion || '',
+        importe: String(Number(orden.importeFinal) > 0 ? orden.importeFinal : (orden.presupuesto || 0)),
+        entrada: orden.fechaEntrada || '',
+        cierre: orden.fechaCierre || '',
+        taller: emp.nombre || 'SAT',
+        telTaller: emp.telefono || ''
+      });
+      return `${rutaConsulta}?${params.toString()}`;
+    }
+
+    function obtenerPayloadQR(orden, cliente, maquina) {
+      return construirUrlEstadoCliente(orden, cliente, maquina);
+    }
+
+    function copiarEnlaceConsultaOrden(numOrden, destinoFeedbackId = 'bannerCopiaFeedback') {
+      const o = db.ordenes.find(x => x.numOrden === numOrden);
+      if (!o) return;
+      const cli = db.clientes.find(c => c.id === o.idCliente) || null;
+      const maq = db.maquinas.find(m => m.serie === o.serie) || null;
+      const url = construirUrlEstadoCliente(o, cli, maq);
+
+      let copiado = false;
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = url;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.left = '-9999px';
+        document.body.appendChild(temp);
+        temp.select();
+        copiado = document.execCommand('copy');
+        document.body.removeChild(temp);
+      } catch (e) {
+        copiado = false;
+      }
+
+      const box = document.getElementById(destinoFeedbackId);
+      if (box) {
+        box.textContent = copiado
+          ? `Enlace de consulta copiado: ${url}`
+          : `Enlace listo: ${url}`;
+        box.classList.remove('hidden');
+      }
+    }
+
+    // Generador QR ligero (Versión 2 / 25x25 con máscara determinista y SVG nítido para pantalla e impresión)
+    function construirMatrizQR(texto) {
+      const size = 25;
+      const grid = Array.from({ length: size }, () => Array(size).fill(null));
+      const reserved = Array.from({ length: size }, () => Array(size).fill(false));
+
+      function placeFinder(row, col) {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = row + r;
+            const cc = col + c;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+            const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+            const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[rr][cc] = inBox && (isBorder || isCenter);
+            reserved[rr][cc] = true;
+          }
+        }
+      }
+
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      for (let r = 16; r <= 20; r++) {
+        for (let c = 16; c <= 20; c++) {
+          const isBorder = r === 16 || r === 20 || c === 16 || c === 20;
+          const isCenter = r === 18 && c === 18;
+          grid[r][c] = isBorder || isCenter;
+          reserved[r][c] = true;
+        }
+      }
+
+      for (let i = 8; i < size - 8; i++) {
+        const bit = i % 2 === 0;
+        grid[6][i] = bit;
+        reserved[6][i] = true;
+        grid[i][6] = bit;
+        reserved[i][6] = true;
+      }
+
+      grid[size - 8][8] = true;
+      reserved[size - 8][8] = true;
+
+      const bytes = new TextEncoder().encode(String(texto || 'SAT'));
+      const bits = [];
+      for (let b = 0; b < bytes.length; b++) {
+        for (let shift = 7; shift >= 0; shift--) {
+          bits.push((bytes[b] >> shift) & 1);
+        }
+      }
+
+      let hash = 0x811c9dc5;
+      for (let i = 0; i < bytes.length; i++) {
+        hash ^= bytes[i];
+        hash = Math.imul(hash, 0x01000193);
+      }
+      for (let i = 0; i < 64; i++) {
+        bits.push((hash >>> (i % 31)) & 1);
+      }
+
+      let bitIdx = 0;
+      let dirUp = true;
+      for (let col = size - 1; col >= 1; col -= 2) {
+        if (col === 6) col = 5;
+        const rows = dirUp
+          ? Array.from({ length: size }, (_, idx) => size - 1 - idx)
+          : Array.from({ length: size }, (_, idx) => idx);
+
+        for (const row of rows) {
+          for (let offset = 0; offset < 2; offset++) {
+            const c = col - offset;
+            if (reserved[row][c]) continue;
+            const dataBit = bits[bitIdx % bits.length] === 1;
+            bitIdx++;
+            const mask = (row + c) % 2 === 0;
+            grid[row][c] = mask ? !dataBit : dataBit;
+          }
+        }
+        dirUp = !dirUp;
+      }
+
+      return { grid, size };
+    }
+
+    function renderizarQR(contenedor, payload) {
+      if (!contenedor) return;
+      const { grid, size } = construirMatrizQR(payload);
+      let rects = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (grid[r][c]) {
+            rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#18181b"/>`;
+          }
+        }
+      }
+      contenedor.innerHTML = `<svg viewBox="0 0 ${size} ${size}" class="w-full h-full block" shape-rendering="crispEdges" aria-label="Código QR ${escapeHtml(payload)}"><rect width="${size}" height="${size}" fill="#ffffff"/>${rects}</svg>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatearFecha(d = new Date()) {
+      const dia = String(d.getDate()).padStart(2, '0');
+      const mes = String(d.getMonth() + 1).padStart(2, '0');
+      const año = d.getFullYear();
+      return `${dia}/${mes}/${año}`;
+    }
+
+    function formatearFechaHora(d = new Date()) {
+      const horas = String(d.getHours()).padStart(2, '0');
+      const mins = String(d.getMinutes()).padStart(2, '0');
+      return `${formatearFecha(d)} ${horas}:${mins}`;
+    }
+
+    function formatearEuro(val) {
+      const num = Number(val) || 0;
+      return num.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    }
+
+    function datosEmpresaDefecto() {
+      return {
+        siglas: 'SAT',
+        nombre: 'SAT Pro — Servicio Técnico Móvil',
+        subtitulo: 'Reparación de telefonía móvil, tablets y electrónica',
+        nif: 'B-12345678',
+        direccion: 'Calle Ejemplo 123, Local 4 · 28001 Madrid',
+        telefono: '910 000 000',
+        email: 'sat@satpro-ejemplo.es',
+        condicionesA4: ''
+      };
+    }
+
+    function obtenerEmpresa() {
+      if (!db.empresa || typeof db.empresa !== 'object') {
+        db.empresa = datosEmpresaDefecto();
+      }
+      return { ...datosEmpresaDefecto(), ...db.empresa };
+    }
+
+    function aplicarDatosEmpresaUI() {
+      const emp = obtenerEmpresa();
+      const badgeHeader = document.querySelector('header .w-9');
+      const tituloHeader = document.querySelector('header h1');
+      if (badgeHeader) badgeHeader.textContent = emp.siglas || 'SAT';
+      if (tituloHeader) tituloHeader.textContent = emp.nombre;
+
+      const a4Badge = document.getElementById('a4LogoBadge');
+      const a4Nombre = document.getElementById('a4NombreEmpresa');
+      const a4Sub = document.getElementById('a4SubtituloEmpresa');
+      const a4Fiscal = document.getElementById('a4DatosFiscalesEmpresa');
+      const a4Cond = document.getElementById('a4CondicionesBox');
+
+      if (a4Badge) a4Badge.textContent = emp.siglas || 'SAT';
+      if (a4Nombre) a4Nombre.textContent = emp.nombre;
+      if (a4Sub) a4Sub.textContent = emp.subtitulo;
+      if (a4Fiscal) {
+        const linea1 = [emp.direccion, emp.nif ? `NIF: ${emp.nif}` : ''].filter(Boolean).join(' · ');
+        const linea2 = [emp.telefono ? `Tel: ${emp.telefono}` : '', emp.email ? `Email: ${emp.email}` : ''].filter(Boolean).join(' · ');
+        a4Fiscal.textContent = [linea1, linea2].filter(Boolean).join('\n');
+      }
+
+      if (a4Cond) {
+        if (emp.condicionesA4 && emp.condicionesA4.trim()) {
+          a4Cond.innerHTML = `<p class="text-[10px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1 mb-1">Condiciones Generales del Servicio de Asistencia Técnica (SAT)</p><p class="whitespace-pre-line">${escapeHtml(emp.condicionesA4.trim())}</p>`;
+        } else {
+          a4Cond.innerHTML = condicionesA4DefectoHtml;
+        }
+      }
+
+      const resNombre = document.getElementById('resNombreEmpresa');
+      const resSub = document.getElementById('resSubtituloEmpresa');
+      const resContacto = document.getElementById('resContactoEmpresa');
+      if (resNombre) resNombre.textContent = (emp.nombre || 'SAT PRO').toUpperCase();
+      if (resSub) resSub.textContent = emp.subtitulo || 'Resguardo de Depósito / Reparación';
+      if (resContacto) {
+        resContacto.textContent = [emp.nif ? `NIF: ${emp.nif}` : '', emp.telefono ? `Tel: ${emp.telefono}` : ''].filter(Boolean).join(' · ');
+      }
+    }
+
+    function abrirModalConfigEmpresa() {
+      const emp = obtenerEmpresa();
+      document.getElementById('empSiglas').value = emp.siglas || 'SAT';
+      document.getElementById('empNombre').value = emp.nombre || '';
+      document.getElementById('empSubtitulo').value = emp.subtitulo || '';
+      document.getElementById('empNif').value = emp.nif || '';
+      document.getElementById('empDireccion').value = emp.direccion || '';
+      document.getElementById('empTelefono').value = emp.telefono || '';
+      document.getElementById('empEmail').value = emp.email || '';
+      document.getElementById('empCondiciones').value = emp.condicionesA4 || '';
+      document.getElementById('modalEmpresa').classList.remove('hidden');
+      setTimeout(() => document.getElementById('empNombre').focus(), 40);
+    }
+
+    function restaurarDatosEmpresaDefecto() {
+      const def = datosEmpresaDefecto();
+      document.getElementById('empSiglas').value = def.siglas;
+      document.getElementById('empNombre').value = def.nombre;
+      document.getElementById('empSubtitulo').value = def.subtitulo;
+      document.getElementById('empNif').value = def.nif;
+      document.getElementById('empDireccion').value = def.direccion;
+      document.getElementById('empTelefono').value = def.telefono;
+      document.getElementById('empEmail').value = def.email;
+      document.getElementById('empCondiciones').value = def.condicionesA4;
+    }
+
+    function guardarConfigEmpresa(e) {
+      e.preventDefault();
+      const nombre = document.getElementById('empNombre').value.trim();
+      if (!nombre) return;
+
+      db.empresa = {
+        siglas: (document.getElementById('empSiglas').value.trim() || 'SAT').toUpperCase(),
+        nombre,
+        subtitulo: document.getElementById('empSubtitulo').value.trim(),
+        nif: document.getElementById('empNif').value.trim().toUpperCase(),
+        direccion: document.getElementById('empDireccion').value.trim(),
+        telefono: document.getElementById('empTelefono').value.trim(),
+        email: document.getElementById('empEmail').value.trim(),
+        condicionesA4: document.getElementById('empCondiciones').value
+      };
+
+      guardarLocal();
+      aplicarDatosEmpresaUI();
+      cerrarModal('modalEmpresa');
+    }
+
+    function datosDemo() {
+      return {
+        empresa: datosEmpresaDefecto(),
+        clientes: [
+          { id: 'CLI-0001', nombre: 'Carlos Martínez', telefono: '612345678', email: 'carlos.m@ejemplo.com', fecha: '12/12/2026' },
+          { id: 'CLI-0002', nombre: 'Elena Ruiz', telefono: '698765432', email: 'elena.ruiz@ejemplo.com', fecha: '18/12/2026' },
+          { id: 'CLI-0003', nombre: 'Javier López', telefono: '644112233', email: 'j.lopez@ejemplo.com', fecha: '22/12/2026' }
+        ],
+        maquinas: [
+          { serie: '358912345678901', idCliente: 'CLI-0001', marca: 'Apple', modelo: 'iPhone 15 Pro', fecha: '12/12/2026' },
+          { serie: '354498765432100', idCliente: 'CLI-0002', marca: 'Samsung', modelo: 'Galaxy S24', fecha: '18/12/2026' },
+          { serie: '861122334455667', idCliente: 'CLI-0001', marca: 'Xiaomi', modelo: '14 Ultra', fecha: '20/12/2026' }
+        ],
+        ordenes: [
+          {
+            numOrden: 'OT-2026-0001',
+            serie: '358912345678901',
+            idCliente: 'CLI-0001',
+            averia: 'Pantalla rota tras caída, el táctil responde parcialmente.',
+            pin: '4582',
+            checklist: ['Enciende', 'Carga OK', 'Golpes/Grietas'],
+            accesorios: ['Funda'],
+            presupuesto: 149,
+            importeFinal: 149,
+            estadoPago: 'Pagado',
+            estado: 'Reparado',
+            notas: 'Se verifica Face ID tras el cambio.',
+            solucion: 'Sustitución de módulo de pantalla OLED original y junta estanca.',
+            fechaEntrada: '12/12/2026 10:15',
+            fechaCierre: '14/12/2026 17:40',
+            historial: ['12/12/2026 10:15 — Creada (Recibido)', '14/12/2026 17:40 — Estado → Reparado']
+          },
+          {
+            numOrden: 'OT-2026-0002',
+            serie: '354498765432100',
+            idCliente: 'CLI-0002',
+            averia: 'Conector de carga USB-C flojo, no hace carga rápida.',
+            pin: 'Patrón L',
+            checklist: ['Enciende', 'Táctil OK', 'Cámaras OK'],
+            accesorios: ['Sin accesorios'],
+            presupuesto: 55,
+            importeFinal: 0,
+            estadoPago: 'No pagado',
+            estado: 'Esperando repuesto',
+            notas: 'Flex de carga pedido a proveedor.',
+            solucion: '',
+            fechaEntrada: '18/12/2026 11:30',
+            fechaCierre: '',
+            historial: ['18/12/2026 11:30 — Creada (Recibido)', '18/12/2026 16:00 — Estado → Esperando repuesto']
+          }
+        ]
+      };
+    }
+
+    function guardarLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } catch (e) {
+        // Ignorar si localStorage no está disponible
+      }
+    }
+
+    function cargarBD() {
+      try {
+        const guardado = localStorage.getItem(STORAGE_KEY);
+        if (guardado) {
+          db = JSON.parse(guardado);
+        } else {
+          db = { empresa: datosEmpresaDefecto(), clientes: [], maquinas: [], ordenes: [] };
+        }
+      } catch (e) {
+        db = { empresa: datosEmpresaDefecto(), clientes: [], maquinas: [], ordenes: [] };
+      }
+      db.empresa = obtenerEmpresa();
+      actualizarTodo();
+    }
+
+    function actualizarTodo() {
+      aplicarDatosEmpresaUI();
+      actualizarBadgesYKPIs();
+      renderizarOrdenes();
+      renderizarClientes();
+      renderizarMaquinas();
+    }
+
+    function actualizarBadgesYKPIs() {
+      document.getElementById('badge-total-ordenes').textContent = db.ordenes.length;
+      document.getElementById('badge-total-clientes').textContent = db.clientes.length;
+      document.getElementById('badge-total-maquinas').textContent = db.maquinas.length;
+
+      const pendientes = db.ordenes.filter(o => o.estado === 'Recibido' || o.estado === 'En diagnóstico' || o.estado === 'Esperando repuesto').length;
+      const repuesto = db.ordenes.filter(o => o.estado === 'Esperando repuesto').length;
+      const reparadas = db.ordenes.filter(o => o.estado === 'Reparado').length;
+      const facturado = db.ordenes
+        .filter(o => o.estadoPago === 'Pagado')
+        .reduce((acc, o) => acc + (Number(o.importeFinal) || Number(o.presupuesto) || 0), 0);
+
+      document.getElementById('kpi-pendientes').textContent = pendientes;
+      document.getElementById('kpi-repuesto').textContent = repuesto;
+      document.getElementById('kpi-reparadas').textContent = reparadas;
+      document.getElementById('kpi-facturado').textContent = formatearEuro(facturado);
+    }
+
+    function cambiarVista(vista) {
+      ['nueva', 'ordenes', 'clientes', 'maquinas'].forEach(v => {
+        document.getElementById(`vista-${v}`).classList.toggle('hidden', v !== vista);
+        const tab = document.getElementById(`nav-${v}`);
+        if (tab) tab.classList.toggle('active', v === vista);
+      });
+      actualizarTodo();
+    }
+
+    function toggleSinAccesorios(cb) {
+      if (cb.checked) {
+        document.querySelectorAll('input[name="accesorios"]').forEach(el => {
+          if (el !== cb) el.checked = false;
+        });
+      }
+    }
+
+    function desmarcarSinAccesorios() {
+      const sinAcc = document.querySelector('input[name="accesorios"][value="Sin accesorios"]');
+      const otrosMarcados = Array.from(document.querySelectorAll('input[name="accesorios"]:not([value="Sin accesorios"])')).some(el => el.checked);
+      if (sinAcc && otrosMarcados) {
+        sinAcc.checked = false;
+      }
+    }
+
+    function abrirDropdownCliente() {
+      if (document.getElementById('clienteSeleccionadoId').value) return;
+      filtrarClientes();
+      document.getElementById('dropdownCliente').classList.remove('hidden');
+    }
+
+    function filtrarClientes() {
+      const q = document.getElementById('busquedaCliente').value.trim().toLowerCase();
+      const dd = document.getElementById('dropdownCliente');
+      dd.classList.remove('hidden');
+
+      const coincidencias = db.clientes.filter(c =>
+        !q ||
+        c.nombre.toLowerCase().includes(q) ||
+        c.telefono.toLowerCase().includes(q) ||
+        c.id.toLowerCase().includes(q)
+      );
+
+      let html = coincidencias.map(c => `
+        <button type="button" onclick="seleccionarCliente('${escapeHtml(c.id)}')" class="w-full text-left px-3.5 py-2.5 hover:bg-[#fff7ed] border-b border-slate-100 last:border-b-0 flex items-center justify-between gap-2 transition">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-[#18181b] truncate">${escapeHtml(c.nombre)}</p>
+            <p class="text-xs text-[#4b5563] font-mono">${escapeHtml(c.telefono)}${c.email ? ' · ' + escapeHtml(c.email) : ''}</p>
+          </div>
+          <span class="text-[11px] font-mono font-semibold bg-[#f8fafc] text-[#18181b] border border-slate-200 px-2 py-0.5 rounded shrink-0">${escapeHtml(c.id)}</span>
+        </button>
+      `).join('');
+
+      if (coincidencias.length === 0) {
+        html += `
+          <div class="p-3.5 text-center space-y-2 bg-[#f8fafc]">
+            <p class="text-xs text-[#4b5563]">No se encontró ningún cliente${q ? ` para "${escapeHtml(q)}"` : ''}. ¿Deseas crearlo?</p>
+            <button type="button" onclick="abrirModalNuevoCliente(false, '${escapeHtml(q)}')" class="primary-btn text-xs font-semibold text-white px-3.5 py-2 rounded-lg shadow-sm">
+              + Crear nuevo cliente
+            </button>
+          </div>
+        `;
+      } else {
+        html += `
+          <button type="button" onclick="abrirModalNuevoCliente(false, '${escapeHtml(q)}')" class="w-full text-left px-3.5 py-2.5 bg-[#f8fafc] hover:bg-[#fff7ed] text-xs font-semibold text-[#e87a00] border-t border-slate-200 flex items-center gap-1.5 transition">
+            <span>+ Crear nuevo cliente${q ? ` ("${escapeHtml(q)}")` : ''}</span>
+          </button>
+        `;
+      }
+
+      dd.innerHTML = html;
+    }
+
+    function seleccionarCliente(idCliente) {
+      const cli = db.clientes.find(c => c.id === idCliente);
+      if (!cli) return;
+
+      document.getElementById('clienteSeleccionadoId').value = cli.id;
+      document.getElementById('chipClienteId').textContent = cli.id;
+      document.getElementById('chipClienteNombre').textContent = cli.nombre;
+      document.getElementById('chipClienteTel').textContent = `Tel: ${cli.telefono}${cli.email ? ' · ' + cli.email : ''}`;
+
+      document.getElementById('chipCliente').classList.remove('hidden');
+      document.getElementById('chipCliente').classList.add('flex');
+      document.getElementById('wrapperCliente').classList.add('hidden');
+      document.getElementById('dropdownCliente').classList.add('hidden');
+
+      const serieActual = document.getElementById('maquinaSeleccionadaSerie').value;
+      if (serieActual) {
+        const maq = db.maquinas.find(m => m.serie === serieActual);
+        if (maq && maq.idCliente && maq.idCliente !== cli.id) {
+          deseleccionarMaquina();
+        }
+      }
+    }
+
+    function deseleccionarCliente() {
+      document.getElementById('clienteSeleccionadoId').value = '';
+      document.getElementById('chipCliente').classList.add('hidden');
+      document.getElementById('chipCliente').classList.remove('flex');
+      document.getElementById('wrapperCliente').classList.remove('hidden');
+      const input = document.getElementById('busquedaCliente');
+      input.value = '';
+      input.focus();
+      filtrarClientes();
+    }
+
+    function abrirModalNuevoCliente(desdeTabla = false, prefill = '') {
+      modoModalDesdeTabla.cliente = desdeTabla;
+      document.getElementById('dropdownCliente').classList.add('hidden');
+      document.getElementById('formNuevoCliente').reset();
+      document.getElementById('errorModalCliente').classList.add('hidden');
+
+      if (prefill) {
+        const soloDigitos = prefill.replace(/\D/g, '');
+        if (/^[+\d\s-]{6,}$/.test(prefill) && soloDigitos.length >= 6) {
+          document.getElementById('nuevoCliTelefono').value = prefill.trim();
+        } else {
+          document.getElementById('nuevoCliNombre').value = prefill.trim();
+        }
+      }
+
+      document.getElementById('modalCliente').classList.remove('hidden');
+      setTimeout(() => document.getElementById('nuevoCliNombre').focus(), 40);
+    }
+
+    function guardarNuevoCliente(e) {
+      e.preventDefault();
+      const nombre = document.getElementById('nuevoCliNombre').value.trim();
+      const telefono = document.getElementById('nuevoCliTelefono').value.trim();
+      const email = document.getElementById('nuevoCliEmail').value.trim();
+      const errBox = document.getElementById('errorModalCliente');
+
+      if (!nombre || !telefono) {
+        errBox.textContent = 'Nombre y teléfono son obligatorios.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const duplicado = db.clientes.find(c => c.telefono.replace(/\s+/g, '') === telefono.replace(/\s+/g, ''));
+      if (duplicado) {
+        errBox.textContent = `Ya existe un cliente con ese teléfono: ${duplicado.nombre} (${duplicado.id}).`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const siguienteNum = db.clientes.length + 1;
+      const nuevoId = 'CLI-' + String(siguienteNum).padStart(4, '0');
+      const nuevoCliente = {
+        id: nuevoId,
+        nombre,
+        telefono,
+        email,
+        fecha: formatearFecha()
+      };
+
+      db.clientes.push(nuevoCliente);
+      guardarLocal();
+      cerrarModal('modalCliente');
+      actualizarTodo();
+
+      if (!modoModalDesdeTabla.cliente) {
+        seleccionarCliente(nuevoId);
+      }
+    }
+
+    function abrirDropdownMaquina() {
+      if (document.getElementById('maquinaSeleccionadaSerie').value) return;
+      filtrarMaquinas();
+      document.getElementById('dropdownMaquina').classList.remove('hidden');
+    }
+
+    function filtrarMaquinas() {
+      const q = document.getElementById('busquedaMaquina').value.trim().toLowerCase();
+      const idClienteActual = document.getElementById('clienteSeleccionadoId').value;
+      const dd = document.getElementById('dropdownMaquina');
+      dd.classList.remove('hidden');
+
+      let coincidencias = db.maquinas.filter(m => {
+        if (!q) return true;
+        return (
+          m.serie.toLowerCase().includes(q) ||
+          m.marca.toLowerCase().includes(q) ||
+          m.modelo.toLowerCase().includes(q)
+        );
+      });
+
+      if (idClienteActual) {
+        coincidencias = [...coincidencias].sort((a, b) => {
+          const aOwn = a.idCliente === idClienteActual ? 0 : 1;
+          const bOwn = b.idCliente === idClienteActual ? 0 : 1;
+          return aOwn - bOwn;
+        });
+      }
+
+      let html = coincidencias.map(m => {
+        const esDelCliente = idClienteActual && m.idCliente === idClienteActual;
+        const owner = db.clientes.find(c => c.id === m.idCliente);
+        return `
+          <button type="button" onclick="seleccionarMaquina('${escapeHtml(m.serie)}')" class="w-full text-left px-3.5 py-2.5 hover:bg-[#fff7ed] border-b border-slate-100 last:border-b-0 flex items-center justify-between gap-2 transition">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <p class="text-sm font-semibold text-[#18181b] truncate">${escapeHtml(m.marca)} ${escapeHtml(m.modelo)}</p>
+                ${esDelCliente ? '<span class="text-[10px] font-semibold bg-[#ffedd5] text-[#c86800] px-1.5 py-0.5 rounded">Del cliente</span>' : ''}
+              </div>
+              <p class="text-xs text-[#4b5563] font-mono">IMEI/Serie: ${escapeHtml(m.serie)}${owner ? ' · ' + escapeHtml(owner.nombre) : ''}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      if (coincidencias.length === 0) {
+        html += `
+          <div class="p-3.5 text-center space-y-2 bg-[#f8fafc]">
+            <p class="text-xs text-[#4b5563]">No se encontró ninguna máquina${q ? ` para "${escapeHtml(q)}"` : ''}. ¿Deseas crearla?</p>
+            <button type="button" onclick="abrirModalNuevaMaquina(false, '${escapeHtml(q)}')" class="primary-btn text-xs font-semibold text-white px-3.5 py-2 rounded-lg shadow-sm">
+              + Crear nueva máquina
+            </button>
+          </div>
+        `;
+      } else {
+        html += `
+          <button type="button" onclick="abrirModalNuevaMaquina(false, '${escapeHtml(q)}')" class="w-full text-left px-3.5 py-2.5 bg-[#f8fafc] hover:bg-[#fff7ed] text-xs font-semibold text-[#e87a00] border-t border-slate-200 flex items-center gap-1.5 transition">
+            <span>+ Crear nueva máquina${q ? ` ("${escapeHtml(q.toUpperCase())}")` : ''}</span>
+          </button>
+        `;
+      }
+
+      dd.innerHTML = html;
+    }
+
+    function seleccionarMaquina(serie) {
+      const maq = db.maquinas.find(m => m.serie === serie);
+      if (!maq) return;
+
+      document.getElementById('maquinaSeleccionadaSerie').value = maq.serie;
+      document.getElementById('chipMaquinaSerie').textContent = maq.serie;
+      document.getElementById('chipMaquinaNombre').textContent = `${maq.marca} ${maq.modelo}`;
+
+      const owner = db.clientes.find(c => c.id === maq.idCliente);
+      document.getElementById('chipMaquinaOwner').textContent = owner ? `Propietario: ${owner.nombre} (${owner.id})` : 'Sin propietario asignado';
+
+      document.getElementById('chipMaquina').classList.remove('hidden');
+      document.getElementById('chipMaquina').classList.add('flex');
+      document.getElementById('wrapperMaquina').classList.add('hidden');
+      document.getElementById('dropdownMaquina').classList.add('hidden');
+
+      if (!document.getElementById('clienteSeleccionadoId').value && maq.idCliente) {
+        seleccionarCliente(maq.idCliente);
+      }
+    }
+
+    function deseleccionarMaquina() {
+      document.getElementById('maquinaSeleccionadaSerie').value = '';
+      document.getElementById('chipMaquina').classList.add('hidden');
+      document.getElementById('chipMaquina').classList.remove('flex');
+      document.getElementById('wrapperMaquina').classList.remove('hidden');
+      const input = document.getElementById('busquedaMaquina');
+      input.value = '';
+      input.focus();
+      filtrarMaquinas();
+    }
+
+    function abrirModalNuevaMaquina(desdeTabla = false, prefillSerie = '') {
+      modoModalDesdeTabla.maquina = desdeTabla;
+      document.getElementById('dropdownMaquina').classList.add('hidden');
+      document.getElementById('formNuevaMaquina').reset();
+      document.getElementById('errorModalMaquina').classList.add('hidden');
+
+      const idCli = document.getElementById('clienteSeleccionadoId').value;
+      const cli = db.clientes.find(c => c.id === idCli);
+      const aviso = document.getElementById('avisoVinculoCliente');
+      aviso.className = 'text-xs bg-[#fff7ed] text-[#18181b] border border-[#e87a00]/30 rounded-lg px-3 py-2';
+      if (cli) {
+        aviso.textContent = `Se vinculará al cliente seleccionado: ${cli.nombre} (${cli.id}).`;
+      } else if (desdeTabla) {
+        aviso.textContent = 'Alta directa de máquina sin cliente previo asignado.';
+      } else {
+        aviso.textContent = 'Consejo: selecciona o crea primero el cliente para vincular su equipo.';
+      }
+
+      if (prefillSerie) {
+        document.getElementById('nuevaMaqSerie').value = prefillSerie.trim().toUpperCase();
+      }
+      validarFormatoIMEI();
+
+      document.getElementById('modalMaquina').classList.remove('hidden');
+      setTimeout(() => document.getElementById('nuevaMaqSerie').focus(), 40);
+    }
+
+    function validarFormatoIMEI() {
+      const val = document.getElementById('nuevaMaqSerie').value.trim().toUpperCase();
+      const aviso = document.getElementById('avisoFormatoIMEI');
+      if (!val) {
+        aviso.textContent = 'Se admiten IMEI de 15 dígitos numéricos o números de serie alfanuméricos.';
+        aviso.className = 'text-[11px] text-[#4b5563] mt-1';
+        return;
+      }
+      if (/^\d{15}$/.test(val)) {
+        aviso.textContent = '✓ Formato IMEI estándar de 15 dígitos válido.';
+        aviso.className = 'text-[11px] text-emerald-700 font-medium mt-1';
+      } else if (/^\d+$/.test(val) && val.length !== 15) {
+        aviso.textContent = `Aviso: número de ${val.length} dígitos (un IMEI habitual tiene 15; se guardará igualmente).`;
+        aviso.className = 'text-[11px] text-[#c86800] mt-1';
+      } else {
+        aviso.textContent = '✓ Número de serie alfanumérico detectado.';
+        aviso.className = 'text-[11px] text-[#18181b] font-medium mt-1';
+      }
+    }
+
+    function guardarNuevaMaquina(e) {
+      e.preventDefault();
+      const serie = document.getElementById('nuevaMaqSerie').value.trim().toUpperCase();
+      const marca = document.getElementById('nuevaMaqMarca').value.trim();
+      const modelo = document.getElementById('nuevaMaqModelo').value.trim();
+      const errBox = document.getElementById('errorModalMaquina');
+
+      if (!serie || !marca || !modelo) {
+        errBox.textContent = 'Número de serie/IMEI, marca y modelo son obligatorios.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const existente = db.maquinas.find(m => m.serie.toUpperCase() === serie);
+      if (existente) {
+        errBox.textContent = `El número de serie / IMEI "${serie}" ya existe (${existente.marca} ${existente.modelo}).`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const idCli = document.getElementById('clienteSeleccionadoId').value || '';
+      const nuevaMaq = {
+        serie,
+        idCliente: idCli,
+        marca,
+        modelo,
+        fecha: formatearFecha()
+      };
+
+      db.maquinas.push(nuevaMaq);
+      guardarLocal();
+      cerrarModal('modalMaquina');
+      actualizarTodo();
+
+      if (!modoModalDesdeTabla.maquina) {
+        seleccionarMaquina(serie);
+      }
+    }
+
+    function mostrarErrorOrden(msg) {
+      const err = document.getElementById('bannerErrorOrden');
+      err.textContent = msg;
+      err.classList.remove('hidden');
+      document.getElementById('bannerExitoOrden').classList.add('hidden');
+    }
+
+    function crearOrden(e) {
+      e.preventDefault();
+      document.getElementById('bannerErrorOrden').classList.add('hidden');
+
+      const idCliente = document.getElementById('clienteSeleccionadoId').value.trim();
+      const serie = document.getElementById('maquinaSeleccionadaSerie').value.trim().toUpperCase();
+      const averia = document.getElementById('averia').value.trim();
+
+      if (!idCliente) {
+        mostrarErrorOrden('Debes seleccionar o crear un cliente antes de crear la orden.');
+        return;
+      }
+      if (!serie) {
+        mostrarErrorOrden('Debes seleccionar o crear una máquina (IMEI / Nº Serie) antes de crear la orden.');
+        return;
+      }
+      if (!averia) {
+        mostrarErrorOrden('Debes indicar la avería reportada.');
+        return;
+      }
+
+      const checklist = Array.from(document.querySelectorAll('input[name="checklist"]:checked')).map(el => el.value);
+      const accesorios = Array.from(document.querySelectorAll('input[name="accesorios"]:checked')).map(el => el.value);
+      const pin = document.getElementById('pin').value.trim();
+      const presupuesto = parseFloat(document.getElementById('presupuesto').value) || 0;
+      const notasRecepcion = document.getElementById('notasRecepcion').value.trim();
+
+      const año = new Date().getFullYear();
+      const numOrden = `OT-${año}-${String(db.ordenes.length + 1).padStart(4, '0')}`;
+      const ahora = formatearFechaHora();
+
+      const nuevaOrden = {
+        numOrden,
+        serie,
+        idCliente,
+        averia,
+        pin,
+        checklist,
+        accesorios: accesorios.length ? accesorios : ['Sin accesorios'],
+        presupuesto,
+        importeFinal: 0,
+        estadoPago: 'No pagado',
+        estado: 'Recibido',
+        notas: notasRecepcion,
+        solucion: '',
+        fechaEntrada: ahora,
+        fechaCierre: '',
+        historial: [`${ahora} — Creada (Recibido)`]
+      };
+
+      db.ordenes.push(nuevaOrden);
+      guardarLocal();
+      actualizarTodo();
+
+      const cli = db.clientes.find(c => c.id === idCliente);
+      const maq = db.maquinas.find(m => m.serie === serie);
+
+      document.getElementById('bannerExitoTitulo').textContent = `Orden ${numOrden} registrada correctamente`;
+      document.getElementById('bannerExitoSub').textContent = `Cliente: ${cli ? cli.nombre : idCliente} (${idCliente}) · Equipo: ${maq ? maq.marca + ' ' + maq.modelo : serie} (${serie})`;
+      document.getElementById('bannerCopiaFeedback').classList.add('hidden');
+      const btnRes = document.getElementById('btnBannerResguardo');
+      btnRes.onclick = () => abrirResguardo(numOrden);
+      const btnCopy = document.getElementById('btnBannerCopiarEnlace');
+      btnCopy.onclick = () => copiarEnlaceConsultaOrden(numOrden, 'bannerCopiaFeedback');
+      const btnWa = document.getElementById('btnBannerWhatsApp');
+      btnWa.href = construirUrlWhatsApp(nuevaOrden, cli, maq);
+      btnWa.classList.remove('hidden');
+      document.getElementById('bannerExitoOrden').classList.remove('hidden');
+
+      limpiarFormularioOrden(false);
+    }
+
+    function limpiarFormularioOrden(ocultarBanners = true) {
+      document.getElementById('formOrden').reset();
+      document.getElementById('clienteSeleccionadoId').value = '';
+      document.getElementById('maquinaSeleccionadaSerie').value = '';
+
+      document.getElementById('chipCliente').classList.add('hidden');
+      document.getElementById('chipCliente').classList.remove('flex');
+      document.getElementById('wrapperCliente').classList.remove('hidden');
+      document.getElementById('busquedaCliente').value = '';
+
+      document.getElementById('chipMaquina').classList.add('hidden');
+      document.getElementById('chipMaquina').classList.remove('flex');
+      document.getElementById('wrapperMaquina').classList.remove('hidden');
+      document.getElementById('busquedaMaquina').value = '';
+
+      if (ocultarBanners) {
+        document.getElementById('bannerExitoOrden').classList.add('hidden');
+        document.getElementById('bannerErrorOrden').classList.add('hidden');
+        document.getElementById('bannerCopiaFeedback').classList.add('hidden');
+        document.getElementById('btnBannerWhatsApp').classList.add('hidden');
+      }
+    }
+
+    function setFiltroEstado(filtro) {
+      filtroEstadoActual = filtro;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filtro === filtro);
+      });
+      renderizarOrdenes();
+    }
+
+    function badgeEstadoClase(estado) {
+      switch (estado) {
+        case 'Reparado':
+          return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        case 'Entregado':
+          return 'bg-[#18181b] text-white border-[#18181b]';
+        case 'Esperando repuesto':
+          return 'bg-[#ffedd5] text-[#c86800] border-[#e87a00]/40';
+        case 'Sin reparación':
+          return 'bg-red-100 text-red-800 border-red-200';
+        case 'En diagnóstico':
+          return 'bg-slate-200 text-[#18181b] border-slate-300';
+        default:
+          return 'bg-[#f8fafc] text-[#18181b] border-slate-200';
+      }
+    }
+
+    function construirUrlWhatsApp(orden, cliente, maquina) {
+      const emp = obtenerEmpresa();
+      const telLimpio = (cliente && cliente.telefono ? cliente.telefono : '').replace(/\D/g, '');
+      const numeroConPrefijo = telLimpio.length === 9 ? '34' + telLimpio : telLimpio;
+      const equipoTxt = maquina ? `${maquina.marca} ${maquina.modelo}` : orden.serie;
+      const nombreTxt = cliente ? cliente.nombre : 'cliente';
+
+      let texto = `Hola ${nombreTxt}, le contactamos desde ${emp.nombre} sobre su orden ${orden.numOrden} (${equipoTxt}). Estado actual: ${orden.estado}.`;
+      if (orden.estado === 'Reparado') {
+        const imp = Number(orden.importeFinal) > 0 ? ` Importe: ${formatearEuro(orden.importeFinal)}.` : '';
+        texto = `Hola ${nombreTxt}, su equipo ${equipoTxt} (Orden ${orden.numOrden}) ya está REPARADO y listo para recoger en ${emp.nombre}.${imp}`;
+      } else if (orden.estado === 'Esperando repuesto') {
+        texto = `Hola ${nombreTxt}, su equipo ${equipoTxt} (Orden ${orden.numOrden}) se encuentra esperando repuesto en ${emp.nombre}. Le avisaremos en cuanto llegue.`;
+      }
+      return `https://wa.me/${numeroConPrefijo}?text=${encodeURIComponent(texto)}`;
+    }
+
+    function renderizarOrdenes() {
+      const q = document.getElementById('buscarOrdenes').value.trim().toLowerCase();
+      const lista = [...db.ordenes].reverse().filter(o => {
+        if (filtroEstadoActual === 'Activas') {
+          if (o.estado === 'Entregado' || o.estado === 'Sin reparación') return false;
+        } else if (filtroEstadoActual !== 'Todas') {
+          if (o.estado !== filtroEstadoActual) return false;
+        }
+
+        if (!q) return true;
+        const cli = db.clientes.find(c => c.id === o.idCliente);
+        const maq = db.maquinas.find(m => m.serie === o.serie);
+        const pajar = [
+          o.numOrden,
+          o.serie,
+          o.idCliente,
+          o.averia,
+          o.estado,
+          cli ? cli.nombre : '',
+          cli ? cli.telefono : '',
+          maq ? `${maq.marca} ${maq.modelo}` : ''
+        ].join(' ').toLowerCase();
+
+        return pajar.includes(q);
+      });
+
+      const tbody = document.getElementById('tbody-ordenes');
+      if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">No hay órdenes que coincidan con el filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = lista.map(o => {
+        const cli = db.clientes.find(c => c.id === o.idCliente);
+        const maq = db.maquinas.find(m => m.serie === o.serie);
+        const importeMostrar = Number(o.importeFinal) > 0 ? o.importeFinal : o.presupuesto;
+        const waUrl = construirUrlWhatsApp(o, cli, maq);
+        const qrUrl = obtenerPayloadQR(o, cli, maq);
+
+        return `
+          <tr class="hover:bg-slate-50/90 align-top">
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <a href="${escapeHtml(qrUrl)}" target="_blank" rel="noopener noreferrer" title="Abrir vista de estado para el cliente" class="block w-12 h-12 bg-white p-0.5 rounded border border-slate-200 hover:border-[#e87a00] transition" data-qr-orden="${escapeHtml(o.numOrden)}"></a>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <p class="font-mono font-bold text-slate-900">${escapeHtml(o.numOrden)}</p>
+              <p class="text-[11px] text-slate-500 font-mono mt-0.5">${escapeHtml(o.fechaEntrada)}</p>
+              ${o.fechaCierre ? `<p class="text-[11px] text-emerald-700 font-mono">Cierre: ${escapeHtml(o.fechaCierre)}</p>` : ''}
+            </td>
+            <td class="py-3.5 px-4">
+              <p class="font-semibold text-slate-900">${escapeHtml(cli ? cli.nombre : o.idCliente)}</p>
+              <p class="text-xs text-slate-500 font-mono">${escapeHtml(cli ? cli.telefono : o.idCliente)}</p>
+            </td>
+            <td class="py-3.5 px-4 max-w-xs">
+              <p class="font-semibold text-slate-800">${escapeHtml(maq ? `${maq.marca} ${maq.modelo}` : 'Equipo')}</p>
+              <p class="text-xs font-mono text-slate-500">${escapeHtml(o.serie)}</p>
+              <p class="text-xs text-slate-600 mt-1 line-clamp-2">${escapeHtml(o.averia)}</p>
+              ${o.solucion ? `<p class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-100 rounded px-2 py-1 mt-1.5"><span class="font-semibold">Solución:</span> ${escapeHtml(o.solucion)}</p>` : ''}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full border ${badgeEstadoClase(o.estado)}">${escapeHtml(o.estado)}</span>
+              <p class="text-[11px] text-slate-500 mt-1.5">Pago: <span class="font-semibold text-slate-700">${escapeHtml(o.estadoPago || 'No pagado')}</span></p>
+            </td>
+            <td class="py-3.5 px-4 text-right font-mono whitespace-nowrap">
+              <p class="font-bold text-slate-900">${formatearEuro(importeMostrar)}</p>
+              <p class="text-[11px] text-slate-400">${Number(o.importeFinal) > 0 ? 'Final' : 'Estimado'}</p>
+            </td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="abrirModalEditarOrden('${escapeHtml(o.numOrden)}')" class="text-xs font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/30 px-2.5 py-1.5 rounded-lg transition">
+                  Editar / Cerrar
+                </button>
+                <button type="button" onclick="abrirResguardo('${escapeHtml(o.numOrden)}')" title="Imprimir resguardo" class="text-xs font-semibold bg-[#f8fafc] hover:bg-slate-200 text-[#18181b] border border-slate-200 px-2.5 py-1.5 rounded-lg transition">
+                  Resguardo
+                </button>
+                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" title="Avisar por WhatsApp" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1.5 rounded-lg transition inline-block">
+                  WA
+                </a>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lista.forEach(o => {
+        const cli = db.clientes.find(c => c.id === o.idCliente);
+        const maq = db.maquinas.find(m => m.serie === o.serie);
+        const box = tbody.querySelector(`[data-qr-orden="${CSS.escape(o.numOrden)}"]`);
+        if (box) {
+          renderizarQR(box, obtenerPayloadQR(o, cli, maq));
+        }
+      });
+    }
+
+    function abrirModalEditarOrden(numOrden) {
+      const o = db.ordenes.find(x => x.numOrden === numOrden);
+      if (!o) return;
+      const cli = db.clientes.find(c => c.id === o.idCliente);
+      const maq = db.maquinas.find(m => m.serie === o.serie);
+
+      document.getElementById('tituloModalEditar').textContent = `Orden ${o.numOrden}`;
+      document.getElementById('subModalEditar').textContent = `${cli ? cli.nombre : o.idCliente} · ${maq ? maq.marca + ' ' + maq.modelo : o.serie} (${o.serie})`;
+      document.getElementById('editNumOrden').value = o.numOrden;
+      document.getElementById('editEstado').value = o.estado;
+      document.getElementById('editPago').value = o.estadoPago || 'No pagado';
+      document.getElementById('editImporte').value = Number(o.importeFinal) > 0 ? o.importeFinal : (o.presupuesto || '');
+      document.getElementById('editSolucion').value = o.solucion || '';
+      document.getElementById('editNotas').value = o.notas || '';
+      document.getElementById('errorModalEditar').classList.add('hidden');
+
+      const hist = Array.isArray(o.historial) && o.historial.length ? o.historial : [`${o.fechaEntrada} — Creada`];
+      document.getElementById('editHistorialLista').innerHTML = hist.map(h => `<li>• ${escapeHtml(h)}</li>`).join('');
+
+      const qrPayload = obtenerPayloadQR(o, cli, maq);
+      document.getElementById('editQrResumen').textContent = qrPayload;
+      renderizarQR(document.getElementById('editQrBox'), qrPayload);
+
+      document.getElementById('modalEditarOrden').classList.remove('hidden');
+    }
+
+    function guardarEdicionOrden(e) {
+      e.preventDefault();
+      const numOrden = document.getElementById('editNumOrden').value;
+      const estado = document.getElementById('editEstado').value;
+      const estadoPago = document.getElementById('editPago').value;
+      const importeFinal = parseFloat(document.getElementById('editImporte').value) || 0;
+      const solucion = document.getElementById('editSolucion').value.trim();
+      const notas = document.getElementById('editNotas').value.trim();
+      const errBox = document.getElementById('errorModalEditar');
+
+      if ((estado === 'Reparado' || estado === 'Entregado') && !solucion) {
+        errBox.textContent = 'Debes indicar la solución empleada antes de marcar la orden como Reparado o Entregado.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const idx = db.ordenes.findIndex(x => x.numOrden === numOrden);
+      if (idx === -1) return;
+
+      const orden = db.ordenes[idx];
+      const cambioEstado = orden.estado !== estado;
+      const ahora = formatearFechaHora();
+
+      orden.estado = estado;
+      orden.estadoPago = estadoPago;
+      orden.importeFinal = importeFinal;
+      orden.solucion = solucion;
+      orden.notas = notas;
+
+      if (estado === 'Reparado' || estado === 'Entregado' || estado === 'Sin reparación') {
+        if (!orden.fechaCierre) orden.fechaCierre = ahora;
+      } else {
+        orden.fechaCierre = '';
+      }
+
+      orden.historial = Array.isArray(orden.historial) ? orden.historial : [];
+      const nuevoEvento = cambioEstado
+        ? `${ahora} — Estado → ${estado} (${estadoPago})`
+        : `${ahora} — Actualizada (${estado}, ${estadoPago})`;
+      orden.historial.push(nuevoEvento);
+
+      guardarLocal();
+      sincronizarOrdenConSheets(orden, nuevoEvento);
+      cerrarModal('modalEditarOrden');
+      actualizarTodo();
+    }
+
+    function sincronizarOrdenConSheets(orden, nuevoEvento) {
+      const payload = {
+        numOrden: orden.numOrden,
+        estado: orden.estado,
+        estadoPago: orden.estadoPago,
+        importeFinal: orden.importeFinal,
+        solucion: orden.solucion,
+        notas: orden.notas,
+        fechaCierre: orden.fechaCierre,
+        nuevoEvento
+      };
+
+      try {
+        if (window.google && google.script && google.script.run) {
+          google.script.run
+            .withFailureHandler(() => {})
+            .actualizarOrdenEnSheets(payload);
+        } else if (SHEETS_WEBAPP_URL) {
+          fetch(SHEETS_WEBAPP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'actualizarOrden', payload })
+          }).catch(() => {});
+        }
+      } catch (e) {
+        // Sin conexión o entorno de vista previa local: se mantiene en localStorage
+      }
+    }
+
+    function setPuntoSyncVerde(visible) {
+      const punto = document.getElementById('puntoSyncVerde');
+      if (!punto) return;
+      punto.classList.toggle('hidden', !visible);
+    }
+
+    function actualizarEstadoSyncUI(texto, esError = false) {
+      const el = document.getElementById('estadoSyncSheets');
+      if (!el) return;
+      el.textContent = texto;
+      el.className = esError
+        ? 'text-[11px] font-mono text-red-700 bg-red-50 border border-red-200 px-2.5 py-1.5 rounded-lg'
+        : 'text-[11px] font-mono text-[#4b5563] bg-[#f8fafc] border border-slate-200 px-2.5 py-1.5 rounded-lg';
+    }
+
+    function sincronizarTodoConSheets(silencioso = false) {
+      const btn = document.getElementById('btnSyncSheets');
+      const icono = document.getElementById('iconoSyncSheets');
+      if (btn) btn.disabled = true;
+      if (icono) icono.classList.add('animate-spin');
+      setPuntoSyncVerde(false);
+      actualizarEstadoSyncUI(silencioso ? 'Auto-sync...' : 'Sincronizando...');
+
+      const snapshot = {
+        clientes: db.clientes,
+        maquinas: db.maquinas,
+        ordenes: db.ordenes,
+        empresa: obtenerEmpresa(),
+        sincronizadoEn: formatearFechaHora()
+      };
+
+      const finalizarOk = () => {
+        if (btn) btn.disabled = false;
+        if (icono) icono.classList.remove('animate-spin');
+        setPuntoSyncVerde(true);
+        actualizarEstadoSyncUI(`Sync: ${formatearFechaHora()}`);
+      };
+
+      const finalizarSinConexion = () => {
+        if (btn) btn.disabled = false;
+        if (icono) icono.classList.remove('animate-spin');
+        setPuntoSyncVerde(false);
+        actualizarEstadoSyncUI(
+          silencioso ? `Local (${formatearFechaHora()})` : 'Guardado local (sin URL/Apps Script)',
+          false
+        );
+      };
+
+      try {
+        if (window.google && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(() => finalizarOk())
+            .withFailureHandler(() => finalizarSinConexion())
+            .sincronizarBaseCompleta(snapshot);
+          return;
+        }
+
+        if (SHEETS_WEBAPP_URL) {
+          fetch(SHEETS_WEBAPP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'sincronizarTodo', payload: snapshot })
+          })
+            .then(() => finalizarOk())
+            .catch(() => finalizarSinConexion());
+          return;
+        }
+      } catch (e) {
+        // Fallback si no está disponible el entorno de Sheets
+      }
+
+      setTimeout(finalizarSinConexion, 250);
+    }
+
+    function iniciarAutoSyncSheets() {
+      if (timerAutoSyncSheets) {
+        clearInterval(timerAutoSyncSheets);
+      }
+      timerAutoSyncSheets = setInterval(() => {
+        sincronizarTodoConSheets(true);
+      }, INTERVALO_SYNC_MS);
+    }
+
+    function renderizarClientes() {
+      const q = document.getElementById('buscarClientesTabla').value.trim().toLowerCase();
+      const filas = [...db.clientes].reverse().filter(c =>
+        !q || c.nombre.toLowerCase().includes(q) || c.telefono.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)
+      );
+
+      document.getElementById('tbody-clientes').innerHTML = filas.map(c => {
+        const numEq = db.maquinas.filter(m => m.idCliente === c.id).length;
+        const numOt = db.ordenes.filter(o => o.idCliente === c.id).length;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-mono font-semibold text-slate-900">${escapeHtml(c.id)}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(c.nombre)}</td>
+            <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(c.telefono)}</td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(c.email || '—')}</td>
+            <td class="py-3 px-4 text-center font-mono">${numEq}</td>
+            <td class="py-3 px-4 text-center font-mono">${numOt}</td>
+            <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(c.fecha)}</td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
+    }
+
+    function renderizarMaquinas() {
+      const q = document.getElementById('buscarMaquinasTabla').value.trim().toLowerCase();
+      const filas = [...db.maquinas].reverse().filter(m =>
+        !q || m.serie.toLowerCase().includes(q) || m.marca.toLowerCase().includes(q) || m.modelo.toLowerCase().includes(q)
+      );
+
+      document.getElementById('tbody-maquinas').innerHTML = filas.map(m => {
+        const cli = db.clientes.find(c => c.id === m.idCliente);
+        const numOt = db.ordenes.filter(o => o.serie === m.serie).length;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-mono font-semibold text-slate-900">${escapeHtml(m.serie)}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(m.marca)} ${escapeHtml(m.modelo)}</td>
+            <td class="py-3 px-4 text-slate-600">${cli ? `${escapeHtml(cli.nombre)} <span class="font-mono text-xs text-slate-400">(${escapeHtml(cli.id)})</span>` : '—'}</td>
+            <td class="py-3 px-4 text-center font-mono">${numOt}</td>
+            <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(m.fecha)}</td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="5" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
+    }
+
+    function cambiarFormatoResguardo(formato) {
+      const esA4 = formato === 'a4';
+      const box = document.getElementById('modalResguardoBox');
+      const btnTicket = document.getElementById('btnFormatoTicket');
+      const btnA4 = document.getElementById('btnFormatoA4');
+      const areaTicket = document.getElementById('printAreaTicket');
+      const areaA4 = document.getElementById('printAreaA4');
+
+      btnTicket.classList.toggle('active', !esA4);
+      btnA4.classList.toggle('active', esA4);
+
+      areaTicket.classList.toggle('hidden', esA4);
+      areaA4.classList.toggle('hidden', !esA4);
+
+      if (esA4) {
+        box.classList.remove('max-w-md');
+        box.classList.add('max-w-3xl');
+      } else {
+        box.classList.remove('max-w-3xl');
+        box.classList.add('max-w-md');
+      }
+    }
+
+    function abrirResguardo(numOrden) {
+      const o = db.ordenes.find(x => x.numOrden === numOrden);
+      if (!o) return;
+
+      const cli = db.clientes.find(c => c.id === o.idCliente) || {
+        id: o.idCliente,
+        nombre: o.idCliente,
+        telefono: '',
+        email: ''
+      };
+      const maq = db.maquinas.find(m => m.serie === o.serie) || {
+        serie: o.serie,
+        marca: '',
+        modelo: ''
+      };
+
+      const equipoTexto = `${maq.marca} ${maq.modelo}`.trim() || o.serie;
+      const checklistTexto = Array.isArray(o.checklist) && o.checklist.length ? o.checklist.join(', ') : '—';
+      const accesoriosTexto = Array.isArray(o.accesorios) && o.accesorios.length ? o.accesorios.join(', ') : 'Sin accesorios';
+      const tieneFinal = Number(o.importeFinal) > 0;
+      const importeLabel = tieneFinal ? 'Importe final:' : 'Presupuesto est.:';
+      const importeValor = formatearEuro(tieneFinal ? o.importeFinal : o.presupuesto);
+
+      document.getElementById('resNumOrden').textContent = o.numOrden;
+      document.getElementById('resFecha').textContent = `Entrada: ${o.fechaEntrada}${o.fechaCierre ? ' · Cierre: ' + o.fechaCierre : ''}`;
+      document.getElementById('resClienteNombre').textContent = cli.nombre;
+      document.getElementById('resClienteTel').textContent = `${cli.telefono ? 'Tel: ' + cli.telefono : ''} (${cli.id})`;
+      document.getElementById('resEquipoNombre').textContent = equipoTexto;
+      document.getElementById('resEquipoSerie').textContent = `IMEI/Serie: ${o.serie}${o.pin ? ' · PIN: ' + o.pin : ''}`;
+      document.getElementById('resAveria').textContent = o.averia || '—';
+      document.getElementById('resChecklist').textContent = checklistTexto;
+      document.getElementById('resAccesorios').textContent = accesoriosTexto;
+
+      const resSolBox = document.getElementById('resSolucionBox');
+      if (o.solucion && o.solucion.trim()) {
+        document.getElementById('resSolucion').textContent = o.solucion;
+        resSolBox.classList.remove('hidden');
+      } else {
+        resSolBox.classList.add('hidden');
+      }
+
+      document.getElementById('resImporteLabel').textContent = importeLabel;
+      document.getElementById('resImporteValor').textContent = importeValor;
+
+      const qrPayload = obtenerPayloadQR(o, cli, maq);
+      document.getElementById('resQrTexto').textContent = `${o.numOrden} · ${o.serie}`;
+      renderizarQR(document.getElementById('resQrTicket'), qrPayload);
+
+      document.getElementById('a4NumOrden').textContent = o.numOrden;
+      document.getElementById('a4Fecha').textContent = `Entrada: ${o.fechaEntrada}${o.fechaCierre ? ' · Cierre: ' + o.fechaCierre : ''}`;
+      document.getElementById('a4QrPayload').textContent = qrPayload;
+      renderizarQR(document.getElementById('a4QrBox'), qrPayload);
+      document.getElementById('a4ClienteNombre').textContent = cli.nombre;
+      document.getElementById('a4ClienteId').textContent = cli.id;
+      document.getElementById('a4ClienteTel').textContent = cli.telefono || '—';
+      document.getElementById('a4ClienteEmail').textContent = cli.email || '—';
+
+      document.getElementById('a4EquipoNombre').textContent = equipoTexto;
+      document.getElementById('a4EquipoSerie').textContent = o.serie;
+      document.getElementById('a4EquipoPin').textContent = o.pin || 'No indicado';
+      document.getElementById('a4EstadoOrden').textContent = o.estado;
+
+      document.getElementById('a4Averia').textContent = o.averia || '—';
+      document.getElementById('a4Checklist').textContent = checklistTexto;
+      document.getElementById('a4Accesorios').textContent = accesoriosTexto;
+
+      const a4SolBox = document.getElementById('a4SolucionBox');
+      if (o.solucion && o.solucion.trim()) {
+        document.getElementById('a4Solucion').textContent = o.solucion;
+        a4SolBox.classList.remove('hidden');
+      } else {
+        a4SolBox.classList.add('hidden');
+      }
+
+      document.getElementById('a4EstadoPago').textContent = o.estadoPago || 'No pagado';
+      document.getElementById('a4ImporteLabel').textContent = importeLabel;
+      document.getElementById('a4ImporteValor').textContent = importeValor;
+
+      cambiarFormatoResguardo('ticket');
+      document.getElementById('modalResguardo').classList.remove('hidden');
+    }
+
+    function imprimirResguardo() {
+      const esA4 = !document.getElementById('printAreaA4').classList.contains('hidden');
+      document.body.classList.remove('print-ticket', 'print-a4');
+      document.body.classList.add(esA4 ? 'print-a4' : 'print-ticket');
+
+      window.print();
+
+      setTimeout(() => {
+        document.body.classList.remove('print-ticket', 'print-a4');
+      }, 300);
+    }
+
+    function exportarBackupJSON() {
+      try {
+        const payload = JSON.stringify({
+          exportadoEn: formatearFechaHora(),
+          datos: db
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const fechaArchivo = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `sat-pro-backup-${fechaArchivo}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        // Ignorar errores de descarga en entornos restringidos
+      }
+    }
+
+    function importarBackupJSON(event) {
+      const file = event && event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(String(e.target.result || '{}'));
+          const origen = parsed && parsed.datos && typeof parsed.datos === 'object' ? parsed.datos : parsed;
+          if (!origen || !Array.isArray(origen.ordenes) || !Array.isArray(origen.clientes) || !Array.isArray(origen.maquinas)) {
+            actualizarEstadoSyncUI('JSON no válido', true);
+            return;
+          }
+          db = {
+            empresa: { ...datosEmpresaDefecto(), ...(origen.empresa || {}) },
+            clientes: origen.clientes,
+            maquinas: origen.maquinas,
+            ordenes: origen.ordenes
+          };
+          guardarLocal();
+          actualizarTodo();
+          actualizarEstadoSyncUI('Backup importado');
+        } catch (err) {
+          actualizarEstadoSyncUI('Error al leer JSON', true);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function cerrarModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    document.addEventListener('click', function(e) {
+      const wrapCli = document.getElementById('wrapperCliente');
+      if (wrapCli && !wrapCli.contains(e.target)) {
+        document.getElementById('dropdownCliente').classList.add('hidden');
+      }
+      const wrapMaq = document.getElementById('wrapperMaquina');
+      if (wrapMaq && !wrapMaq.contains(e.target)) {
+        document.getElementById('dropdownMaquina').classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        ['modalCliente', 'modalMaquina', 'modalEditarOrden', 'modalResguardo', 'modalEmpresa'].forEach(cerrarModal);
+        document.getElementById('dropdownCliente').classList.add('hidden');
+        document.getElementById('dropdownMaquina').classList.add('hidden');
+      }
+    });
+
+    window.onload = function() {
+      cargarBD();
+      sincronizarTodoConSheets(true);
+      iniciarAutoSyncSheets();
+    };
+  </script>
+</body>
+</html>
