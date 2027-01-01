@@ -504,7 +504,6 @@
               <th class="py-3 px-4 font-semibold text-center">Equipos</th>
               <th class="py-3 px-4 font-semibold text-center">Órdenes</th>
               <th class="py-3 px-4 font-semibold">Alta</th>
-              <th class="py-3 px-4 font-semibold text-right">Acciones</th>
             </tr>
           </thead>
           <tbody id="tbody-clientes" class="divide-y divide-slate-100"></tbody>
@@ -533,7 +532,6 @@
               <th class="py-3 px-4 font-semibold">Propietario</th>
               <th class="py-3 px-4 font-semibold text-center">Órdenes</th>
               <th class="py-3 px-4 font-semibold">Fecha_Alta</th>
-              <th class="py-3 px-4 font-semibold text-right">Acciones</th>
             </tr>
           </thead>
           <tbody id="tbody-maquinas" class="divide-y divide-slate-100"></tbody>
@@ -3215,11 +3213,12 @@
         return textoCliente.includes(q);
       });
 
-      document.getElementById('tbody-clientes').innerHTML = filas.map(c => {
+      const tbody = document.getElementById('tbody-clientes');
+      tbody.innerHTML = filas.map(c => {
         const numEq = db.maquinas.filter(m => m.idCliente === c.id).length;
         const numOt = db.ordenes.filter(o => o.idCliente === c.id).length;
         return `
-          <tr class="hover:bg-slate-50">
+          <tr data-cliente-row="${escapeHtml(c.id)}" title="Clic para editar o eliminar cliente" class="hover:bg-[#fff7ed]/70 cursor-pointer transition">
             <td class="py-3 px-4 font-mono font-semibold text-slate-900">${resaltarCoincidencia(c.id, q)}</td>
             <td class="py-3 px-4 font-medium text-slate-800">${resaltarCoincidencia(c.nombre, q)}</td>
             <td class="py-3 px-4 font-mono text-slate-600">${resaltarCoincidencia(c.telefono, q)}${c.dni ? `<span class="block text-[11px] text-slate-400">DNI: ${resaltarCoincidencia(c.dni, q)}</span>` : ''}</td>
@@ -3227,19 +3226,19 @@
             <td class="py-3 px-4 text-center font-mono">${numEq}</td>
             <td class="py-3 px-4 text-center font-mono">${numOt}</td>
             <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(c.fecha)}</td>
-            <td class="py-3 px-4 text-right whitespace-nowrap">
-              <div class="inline-flex items-center gap-1.5">
-                <button type="button" onclick="abrirModalEditarCliente('${escapeHtml(c.id)}')" class="text-xs font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/30 px-2.5 py-1 rounded-lg transition cursor-pointer">
-                  Editar
-                </button>
-                <button type="button" onclick="abrirModalEditarCliente('${escapeHtml(c.id)}'); solicitarEliminarCliente();" class="text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
-                  Eliminar
-                </button>
-              </div>
-            </td>
           </tr>
         `;
-      }).join('') || `<tr><td colspan="8" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
+      }).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
+
+      if (!tbody.dataset.rowClickBound) {
+        tbody.dataset.rowClickBound = '1';
+        tbody.addEventListener('click', function(ev) {
+          const tr = ev.target.closest('tr[data-cliente-row]');
+          if (!tr) return;
+          const idCli = tr.getAttribute('data-cliente-row');
+          if (idCli) abrirModalEditarCliente(idCli);
+        });
+      }
     }
 
     function renderizarMaquinas() {
@@ -3248,51 +3247,29 @@
         !q || m.serie.toLowerCase().includes(q) || m.marca.toLowerCase().includes(q) || m.modelo.toLowerCase().includes(q)
       );
 
-      document.getElementById('tbody-maquinas').innerHTML = filas.map(m => {
+      const tbody = document.getElementById('tbody-maquinas');
+      tbody.innerHTML = filas.map(m => {
         const cli = db.clientes.find(c => c.id === m.idCliente);
         const numOt = db.ordenes.filter(o => o.serie === m.serie).length;
         return `
-          <tr class="hover:bg-slate-50">
+          <tr data-maquina-row="${escapeHtml(m.serie)}" title="Clic para editar o eliminar máquina" class="hover:bg-[#fff7ed]/70 cursor-pointer transition">
             <td class="py-3 px-4 font-mono font-semibold text-slate-900">${resaltarCoincidencia(m.serie, q)}</td>
             <td class="py-3 px-4 font-medium text-slate-800">${resaltarCoincidencia(m.marca, q)} ${resaltarCoincidencia(m.modelo, q)}</td>
             <td class="py-3 px-4 text-slate-600">${cli ? `${resaltarCoincidencia(cli.nombre, q)} <span class="font-mono text-xs text-slate-400">(${resaltarCoincidencia(cli.id, q)})</span>` : '—'}</td>
             <td class="py-3 px-4 text-center font-mono">${numOt}</td>
             <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(m.fecha)}</td>
-            <td class="py-3 px-4 text-right whitespace-nowrap">
-              <div class="inline-flex items-center gap-1.5">
-                <button type="button" onclick="abrirModalEditarMaquina('${escapeHtml(m.serie)}')" class="text-xs font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/30 px-2.5 py-1 rounded-lg transition cursor-pointer">
-                  Editar
-                </button>
-                <button type="button" onclick="abrirModalEditarMaquina('${escapeHtml(m.serie)}'); solicitarEliminarMaquina();" class="text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
-                  Eliminar
-                </button>
-              </div>
-            </td>
           </tr>
         `;
-      }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
-    }
+      }).join('') || `<tr><td colspan="5" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
 
-    function cambiarFormatoResguardo(formato) {
-      const esA4 = formato === 'a4';
-      const box = document.getElementById('modalResguardoBox');
-      const btnTicket = document.getElementById('btnFormatoTicket');
-      const btnA4 = document.getElementById('btnFormatoA4');
-      const areaTicket = document.getElementById('printAreaTicket');
-      const areaA4 = document.getElementById('printAreaA4');
-
-      btnTicket.classList.toggle('active', !esA4);
-      btnA4.classList.toggle('active', esA4);
-
-      areaTicket.classList.toggle('hidden', esA4);
-      areaA4.classList.toggle('hidden', !esA4);
-
-      if (esA4) {
-        box.classList.remove('max-w-md');
-        box.classList.add('max-w-3xl');
-      } else {
-        box.classList.remove('max-w-3xl');
-        box.classList.add('max-w-md');
+      if (!tbody.dataset.rowClickBound) {
+        tbody.dataset.rowClickBound = '1';
+        tbody.addEventListener('click', function(ev) {
+          const tr = ev.target.closest('tr[data-maquina-row]');
+          if (!tr) return;
+          const serie = tr.getAttribute('data-maquina-row');
+          if (serie) abrirModalEditarMaquina(serie);
+        });
       }
     }
 
