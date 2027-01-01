@@ -184,6 +184,9 @@
         <button type="button" id="nav-maquinas" onclick="cambiarVista('maquinas')" class="nav-tab px-4 py-2.5 text-sm font-semibold text-[#4b5563] whitespace-nowrap rounded-t-lg flex items-center gap-2">
           Máquinas <span id="badge-total-maquinas" class="text-xs bg-slate-200 text-[#18181b] px-2 py-0.5 rounded-full font-mono">0</span>
         </button>
+        <button type="button" onclick="cargarDesdeSheets(false)" title="Recargar datos desde Google Sheets (refleja filas eliminadas en Sheets)" class="ml-auto my-1 text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-3 py-1 rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer self-center">
+          Bajar Sheets
+        </button>
       </nav>
     </div>
   </header>
@@ -501,6 +504,7 @@
               <th class="py-3 px-4 font-semibold text-center">Equipos</th>
               <th class="py-3 px-4 font-semibold text-center">Órdenes</th>
               <th class="py-3 px-4 font-semibold">Alta</th>
+              <th class="py-3 px-4 font-semibold text-right">Acciones</th>
             </tr>
           </thead>
           <tbody id="tbody-clientes" class="divide-y divide-slate-100"></tbody>
@@ -529,6 +533,7 @@
               <th class="py-3 px-4 font-semibold">Propietario</th>
               <th class="py-3 px-4 font-semibold text-center">Órdenes</th>
               <th class="py-3 px-4 font-semibold">Fecha_Alta</th>
+              <th class="py-3 px-4 font-semibold text-right">Acciones</th>
             </tr>
           </thead>
           <tbody id="tbody-maquinas" class="divide-y divide-slate-100"></tbody>
@@ -537,6 +542,116 @@
     </section>
 
   </main>
+
+  <!-- MODAL: EDITAR / ELIMINAR CLIENTE -->
+  <div id="modalEditarCliente" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden" role="dialog" aria-modal="true">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Editar Cliente</h3>
+          <p id="subModalEditarCliente" class="text-xs text-slate-500 font-mono"></p>
+        </div>
+        <button type="button" onclick="cerrarModal('modalEditarCliente')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/70 transition">✕</button>
+      </div>
+      <form id="formEditarCliente" onsubmit="guardarEdicionCliente(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editCliIdOriginal">
+        <div>
+          <label for="editCliNombre" class="block text-sm font-semibold text-slate-800 mb-1">Nombre y apellidos *</label>
+          <input type="text" id="editCliNombre" required class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="editCliTelefono" class="block text-sm font-semibold text-slate-800 mb-1">Teléfono *</label>
+            <input type="tel" id="editCliTelefono" required class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono">
+          </div>
+          <div>
+            <label for="editCliDni" class="block text-sm font-semibold text-slate-800 mb-1">DNI / CIF</label>
+            <input type="text" id="editCliDni" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono uppercase">
+          </div>
+        </div>
+        <div>
+          <label for="editCliEmail" class="block text-sm font-semibold text-slate-800 mb-1">Email</label>
+          <input type="email" id="editCliEmail" class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+        </div>
+
+        <div id="errorModalEditarCliente" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+        <div id="confirmarEliminarClienteBox" class="hidden bg-red-50 border border-red-200 rounded-lg p-3 space-y-2">
+          <p class="text-xs font-semibold text-red-900">¿Seguro que quieres eliminar este cliente? Se quitará del listado y se sincronizará con Google Sheets.</p>
+          <div class="flex items-center justify-end gap-2">
+            <button type="button" onclick="cancelarEliminarCliente()" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">Cancelar</button>
+            <button type="button" onclick="eliminarClienteConfirmado()" class="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg">Sí, eliminar</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="solicitarEliminarCliente()" class="px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition cursor-pointer">
+            Eliminar
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="cerrarModal('modalEditarCliente')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+            <button type="submit" class="primary-btn px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-sm">Guardar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR / ELIMINAR MÁQUINA -->
+  <div id="modalEditarMaquina" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] no-print">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden" role="dialog" aria-modal="true">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Editar Máquina / Equipo</h3>
+          <p id="subModalEditarMaquina" class="text-xs text-slate-500 font-mono"></p>
+        </div>
+        <button type="button" onclick="cerrarModal('modalEditarMaquina')" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-200/70 transition">✕</button>
+      </div>
+      <form id="formEditarMaquina" onsubmit="guardarEdicionMaquina(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editMaqSerieOriginal">
+        <div>
+          <label for="editMaqSerie" class="block text-sm font-semibold text-slate-800 mb-1">Número de Serie / IMEI *</label>
+          <input type="text" id="editMaqSerie" required class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono uppercase">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="editMaqMarca" class="block text-sm font-semibold text-slate-800 mb-1">Marca *</label>
+            <input type="text" id="editMaqMarca" required class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+          </div>
+          <div>
+            <label for="editMaqModelo" class="block text-sm font-semibold text-slate-800 mb-1">Modelo *</label>
+            <input type="text" id="editMaqModelo" required class="input-sat w-full px-3 py-2 text-sm rounded-lg">
+          </div>
+        </div>
+        <div>
+          <label for="editMaqClienteId" class="block text-sm font-semibold text-slate-800 mb-1">Propietario (ID / Cliente)</label>
+          <select id="editMaqClienteId" class="input-sat w-full px-3 py-2 text-sm rounded-lg bg-white">
+            <option value="">Sin propietario asignado</option>
+          </select>
+        </div>
+
+        <div id="errorModalEditarMaquina" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+        <div id="confirmarEliminarMaquinaBox" class="hidden bg-red-50 border border-red-200 rounded-lg p-3 space-y-2">
+          <p class="text-xs font-semibold text-red-900">¿Seguro que quieres eliminar esta máquina? Se quitará del listado y se sincronizará con Google Sheets.</p>
+          <div class="flex items-center justify-end gap-2">
+            <button type="button" onclick="cancelarEliminarMaquina()" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">Cancelar</button>
+            <button type="button" onclick="eliminarMaquinaConfirmada()" class="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg">Sí, eliminar</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="solicitarEliminarMaquina()" class="px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition cursor-pointer">
+            Eliminar
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="cerrarModal('modalEditarMaquina')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+            <button type="submit" class="primary-btn px-4 py-2 text-sm font-semibold text-white rounded-lg shadow-sm">Guardar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- MODAL: ALTA DE NUEVO CLIENTE -->
   <div id="modalCliente" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] no-print">
@@ -2884,25 +2999,17 @@
           try { json = JSON.parse(txt); } catch (_) {}
           if (r.ok && json && json.ok && json.data) {
             const d = json.data;
-            const hayDatosEnSheets = (Array.isArray(d.clientes) && d.clientes.length > 0) ||
-              (Array.isArray(d.maquinas) && d.maquinas.length > 0) ||
-              (Array.isArray(d.ordenes) && d.ordenes.length > 0);
-            if (hayDatosEnSheets) {
-              db = {
-                empresa: { ...datosEmpresaDefecto(), ...(d.empresa || db.empresa || {}) },
-                clientes: Array.isArray(d.clientes) ? d.clientes : [],
-                maquinas: Array.isArray(d.maquinas) ? d.maquinas : [],
-                ordenes: Array.isArray(d.ordenes) ? d.ordenes : []
-              };
-              guardarLocal();
-              actualizarTodo();
-              setPuntoSyncVerde(true);
-              actualizarEstadoSyncUI(`Sheets: ${formatearFechaHora()}`);
-              if (!silencioso) mostrarToast('Datos cargados desde Google Sheets.', 'ok');
-            } else {
-              actualizarEstadoSyncUI(`Sync: ${formatearFechaHora()}`);
-              if (!silencioso) mostrarToast('Google Sheets está vacío por ahora.', 'info');
-            }
+            db = {
+              empresa: { ...datosEmpresaDefecto(), ...(d.empresa || db.empresa || {}) },
+              clientes: Array.isArray(d.clientes) ? d.clientes : [],
+              maquinas: Array.isArray(d.maquinas) ? d.maquinas : [],
+              ordenes: Array.isArray(d.ordenes) ? d.ordenes : []
+            };
+            guardarLocal();
+            actualizarTodo();
+            setPuntoSyncVerde(true);
+            actualizarEstadoSyncUI(`Sheets: ${formatearFechaHora()}`);
+            if (!silencioso) mostrarToast('Datos actualizados desde Google Sheets.', 'ok');
           } else {
             const det = (json && json.error) ? json.error : `HTTP ${r.status}`;
             actualizarEstadoSyncUI('Error lectura: ' + det, true);
@@ -2923,6 +3030,175 @@
       timerAutoSyncSheets = setInterval(() => {
         sincronizarTodoConSheets(true);
       }, INTERVALO_SYNC_MS);
+    }
+
+    function abrirModalEditarCliente(idCliente) {
+      const cli = db.clientes.find(c => c.id === idCliente);
+      if (!cli) return;
+
+      document.getElementById('editCliIdOriginal').value = cli.id;
+      document.getElementById('subModalEditarCliente').textContent = `ID: ${cli.id} · Alta: ${cli.fecha || '—'}`;
+      document.getElementById('editCliNombre').value = cli.nombre || '';
+      document.getElementById('editCliTelefono').value = cli.telefono || '';
+      document.getElementById('editCliDni').value = cli.dni || '';
+      document.getElementById('editCliEmail').value = cli.email || '';
+      document.getElementById('errorModalEditarCliente').classList.add('hidden');
+      cancelarEliminarCliente();
+      document.getElementById('modalEditarCliente').classList.remove('hidden');
+      setTimeout(() => document.getElementById('editCliNombre').focus(), 40);
+    }
+
+    function guardarEdicionCliente(e) {
+      e.preventDefault();
+      const idCli = document.getElementById('editCliIdOriginal').value;
+      const nombre = document.getElementById('editCliNombre').value.trim();
+      const telefono = document.getElementById('editCliTelefono').value.trim();
+      const dni = document.getElementById('editCliDni').value.trim().toUpperCase();
+      const email = document.getElementById('editCliEmail').value.trim();
+      const errBox = document.getElementById('errorModalEditarCliente');
+
+      if (!nombre || !telefono) {
+        errBox.textContent = 'Nombre y teléfono son obligatorios.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const idx = db.clientes.findIndex(c => c.id === idCli);
+      if (idx === -1) return;
+
+      db.clientes[idx] = {
+        ...db.clientes[idx],
+        nombre,
+        telefono,
+        dni,
+        email
+      };
+
+      guardarLocal();
+      cerrarModal('modalEditarCliente');
+      actualizarTodo();
+      sincronizarTodoConSheets(true);
+      mostrarToast(`Cliente ${idCli} actualizado.`, 'ok');
+    }
+
+    function solicitarEliminarCliente() {
+      const box = document.getElementById('confirmarEliminarClienteBox');
+      if (box) box.classList.remove('hidden');
+    }
+
+    function cancelarEliminarCliente() {
+      const box = document.getElementById('confirmarEliminarClienteBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function eliminarClienteConfirmado() {
+      const idCli = document.getElementById('editCliIdOriginal').value;
+      if (!idCli) return;
+
+      const antes = db.clientes.length;
+      db.clientes = db.clientes.filter(c => c.id !== idCli);
+      if (db.clientes.length === antes) return;
+
+      db.maquinas.forEach(m => {
+        if (m.idCliente === idCli) m.idCliente = '';
+      });
+
+      guardarLocal();
+      cerrarModal('modalEditarCliente');
+      actualizarTodo();
+      sincronizarTodoConSheets(true);
+      mostrarToast(`Cliente ${idCli} eliminado.`, 'ok');
+    }
+
+    function abrirModalEditarMaquina(serie) {
+      const maq = db.maquinas.find(m => m.serie === serie);
+      if (!maq) return;
+
+      const selectCli = document.getElementById('editMaqClienteId');
+      selectCli.innerHTML = `<option value="">Sin propietario asignado</option>` + db.clientes.map(c =>
+        `<option value="${escapeHtml(c.id)}" ${c.id === maq.idCliente ? 'selected' : ''}>${escapeHtml(c.nombre)} (${escapeHtml(c.id)})</option>`
+      ).join('');
+
+      document.getElementById('editMaqSerieOriginal').value = maq.serie;
+      document.getElementById('subModalEditarMaquina').textContent = `Alta: ${maq.fecha || '—'}`;
+      document.getElementById('editMaqSerie').value = maq.serie || '';
+      document.getElementById('editMaqMarca').value = maq.marca || '';
+      document.getElementById('editMaqModelo').value = maq.modelo || '';
+      selectCli.value = maq.idCliente || '';
+      document.getElementById('errorModalEditarMaquina').classList.add('hidden');
+      cancelarEliminarMaquina();
+      document.getElementById('modalEditarMaquina').classList.remove('hidden');
+      setTimeout(() => document.getElementById('editMaqMarca').focus(), 40);
+    }
+
+    function guardarEdicionMaquina(e) {
+      e.preventDefault();
+      const serieOriginal = document.getElementById('editMaqSerieOriginal').value;
+      const nuevaSerie = document.getElementById('editMaqSerie').value.trim().toUpperCase();
+      const marca = document.getElementById('editMaqMarca').value.trim();
+      const modelo = document.getElementById('editMaqModelo').value.trim();
+      const idCliente = document.getElementById('editMaqClienteId').value;
+      const errBox = document.getElementById('errorModalEditarMaquina');
+
+      if (!nuevaSerie || !marca || !modelo) {
+        errBox.textContent = 'Número de serie/IMEI, marca y modelo son obligatorios.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (nuevaSerie !== serieOriginal && db.maquinas.some(m => m.serie.toUpperCase() === nuevaSerie)) {
+        errBox.textContent = `Ya existe otra máquina con el número de serie / IMEI "${nuevaSerie}".`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const idx = db.maquinas.findIndex(m => m.serie === serieOriginal);
+      if (idx === -1) return;
+
+      db.maquinas[idx] = {
+        ...db.maquinas[idx],
+        serie: nuevaSerie,
+        marca,
+        modelo,
+        idCliente
+      };
+
+      if (nuevaSerie !== serieOriginal) {
+        db.ordenes.forEach(o => {
+          if (o.serie === serieOriginal) o.serie = nuevaSerie;
+        });
+      }
+
+      guardarLocal();
+      cerrarModal('modalEditarMaquina');
+      actualizarTodo();
+      sincronizarTodoConSheets(true);
+      mostrarToast(`Máquina ${nuevaSerie} actualizada.`, 'ok');
+    }
+
+    function solicitarEliminarMaquina() {
+      const box = document.getElementById('confirmarEliminarMaquinaBox');
+      if (box) box.classList.remove('hidden');
+    }
+
+    function cancelarEliminarMaquina() {
+      const box = document.getElementById('confirmarEliminarMaquinaBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function eliminarMaquinaConfirmada() {
+      const serie = document.getElementById('editMaqSerieOriginal').value;
+      if (!serie) return;
+
+      const antes = db.maquinas.length;
+      db.maquinas = db.maquinas.filter(m => m.serie !== serie);
+      if (db.maquinas.length === antes) return;
+
+      guardarLocal();
+      cerrarModal('modalEditarMaquina');
+      actualizarTodo();
+      sincronizarTodoConSheets(true);
+      mostrarToast(`Máquina ${serie} eliminada.`, 'ok');
     }
 
     function renderizarClientes() {
@@ -2951,9 +3227,19 @@
             <td class="py-3 px-4 text-center font-mono">${numEq}</td>
             <td class="py-3 px-4 text-center font-mono">${numOt}</td>
             <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(c.fecha)}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="abrirModalEditarCliente('${escapeHtml(c.id)}')" class="text-xs font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/30 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                  Editar
+                </button>
+                <button type="button" onclick="abrirModalEditarCliente('${escapeHtml(c.id)}'); solicitarEliminarCliente();" class="text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                  Eliminar
+                </button>
+              </div>
+            </td>
           </tr>
         `;
-      }).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
+      }).join('') || `<tr><td colspan="8" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
     }
 
     function renderizarMaquinas() {
@@ -2972,9 +3258,19 @@
             <td class="py-3 px-4 text-slate-600">${cli ? `${resaltarCoincidencia(cli.nombre, q)} <span class="font-mono text-xs text-slate-400">(${resaltarCoincidencia(cli.id, q)})</span>` : '—'}</td>
             <td class="py-3 px-4 text-center font-mono">${numOt}</td>
             <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(m.fecha)}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="abrirModalEditarMaquina('${escapeHtml(m.serie)}')" class="text-xs font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/30 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                  Editar
+                </button>
+                <button type="button" onclick="abrirModalEditarMaquina('${escapeHtml(m.serie)}'); solicitarEliminarMaquina();" class="text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                  Eliminar
+                </button>
+              </div>
+            </td>
           </tr>
         `;
-      }).join('') || `<tr><td colspan="5" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
+      }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">Sin resultados.</td></tr>`;
     }
 
     function cambiarFormatoResguardo(formato) {
@@ -3191,7 +3487,7 @@
 
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') {
-        ['modalCliente', 'modalMaquina', 'modalEditarOrden', 'modalResguardo', 'modalEmpresa', 'modalOrdenCreada'].forEach(cerrarModal);
+        ['modalCliente', 'modalMaquina', 'modalEditarCliente', 'modalEditarMaquina', 'modalEditarOrden', 'modalResguardo', 'modalEmpresa', 'modalOrdenCreada'].forEach(cerrarModal);
         document.getElementById('dropdownCliente').classList.add('hidden');
         document.getElementById('dropdownMaquina').classList.add('hidden');
       }
