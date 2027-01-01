@@ -56,6 +56,45 @@
       color: #ffffff;
       border-color: #18181b;
     }
+    .cinta-estado-fila {
+      position: relative;
+    }
+    .cinta-estado-fila > td:first-child {
+      position: relative;
+      padding-left: 1.15rem;
+    }
+    .cinta-estado-fila > td:first-child::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      background-color: var(--cinta-color, #94a3b8);
+    }
+    .cinta-estado-ficha {
+      border-left: 6px solid var(--cinta-color, #94a3b8);
+    }
+    .ribbon-odoo-esquina {
+      position: absolute;
+      top: 32px;
+      right: -46px;
+      width: 210px;
+      min-height: 36px;
+      padding: 4px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.12;
+      transform: rotate(45deg);
+      transform-origin: center;
+      pointer-events: none;
+      z-index: 15;
+      box-shadow: 0 4px 10px rgba(15, 23, 27, 0.24);
+      letter-spacing: 0.06em;
+    }
     mark.sat-match {
       background-color: #ffedd5;
       color: #9a3412;
@@ -543,29 +582,52 @@
     </section>
 
     <!-- VISTA 5: FICHA COMPLETA DE ORDEN (PÁGINA COMPLETA) -->
-    <section id="vista-detalle-orden" class="panel-card hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="p-5 sm:p-6 border-b border-slate-200 bg-gradient-to-b from-white to-slate-50/60 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div class="space-y-1.5">
-          <div class="flex items-center gap-2 flex-wrap">
+    <section id="vista-detalle-orden" class="panel-card cinta-estado-ficha relative hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div id="badgeEsquinaEstadoDetalle" class="ribbon-odoo-esquina text-xs font-extrabold uppercase border bg-[#f8fafc] text-[#18181b] border-slate-300">
+        Recibido
+      </div>
+      <div class="p-5 sm:p-6 pr-28 sm:pr-32 border-b border-slate-200 bg-gradient-to-b from-white to-slate-50/60 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
             <button type="button" onclick="cambiarVista('ordenes')" class="text-xs font-semibold bg-white hover:bg-slate-100 text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition cursor-pointer">
               ← Volver al listado
             </button>
             <h2 id="detalleOrdenTitulo" class="text-xl font-bold text-[#18181b] font-mono">Orden</h2>
           </div>
-          <p id="detalleOrdenSub" class="text-xs sm:text-sm text-[#4b5563]"></p>
-          <div id="detalleBadgesRow" class="flex flex-wrap items-center gap-2 pt-1"></div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnDetalleResguardo" class="text-xs font-semibold bg-[#f8fafc] hover:bg-slate-200 text-[#18181b] border border-slate-200 px-3.5 py-2 rounded-lg transition cursor-pointer">
+              Ticket / Resguardo
+            </button>
+            <a id="btnDetalleWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3.5 py-2 rounded-lg transition inline-flex items-center gap-1.5">
+              Avisar WhatsApp
+            </a>
+            <button type="button" id="btnDetalleCopiarQR" class="text-xs font-semibold bg-white hover:bg-[#fff7ed] text-[#c86800] border border-[#e87a00]/35 px-3.5 py-2 rounded-lg transition cursor-pointer">
+              Copiar enlace QR
+            </button>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="btnDetalleResguardo" class="text-xs font-semibold bg-[#f8fafc] hover:bg-slate-200 text-[#18181b] border border-slate-200 px-3.5 py-2 rounded-lg transition cursor-pointer">
-            Ticket / Resguardo
-          </button>
-          <a id="btnDetalleWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3.5 py-2 rounded-lg transition inline-flex items-center gap-1.5">
-            Avisar WhatsApp
-          </a>
-          <button type="button" id="btnDetalleCopiarQR" class="text-xs font-semibold bg-white hover:bg-[#fff7ed] text-[#c86800] border border-[#e87a00]/35 px-3.5 py-2 rounded-lg transition cursor-pointer">
-            Copiar enlace QR
-          </button>
+        <div id="detalleBadgesRow" class="flex flex-wrap items-center gap-2"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+          <div class="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#e87a00]">Ficha del Cliente</span>
+              <span id="detalleClienteIdBadge" class="text-[11px] font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded"></span>
+            </div>
+            <p id="detalleClienteNombre" class="text-sm font-bold text-[#18181b] truncate">—</p>
+            <p id="detalleClienteContacto" class="text-xs font-mono text-[#4b5563] truncate">—</p>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#18181b]">Ficha de la Máquina</span>
+              <span id="detalleMaquinaSerieBadge" class="text-[11px] font-mono font-bold text-white bg-[#18181b] px-2 py-0.5 rounded"></span>
+            </div>
+            <p id="detalleMaquinaEquipo" class="text-sm font-bold text-[#18181b] truncate">—</p>
+            <p id="detalleMaquinaExtra" class="text-xs font-mono text-[#4b5563] truncate">—</p>
+          </div>
         </div>
       </div>
 
@@ -705,7 +767,7 @@
             <div class="flex items-center justify-between gap-2">
               <p class="text-[11px] font-bold uppercase tracking-wider text-[#18181b]">Facturación</p>
               <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#18181b] cursor-pointer">
-                <input type="checkbox" id="editFacturado" onchange="refrescarBadgesVistaDetalle()" class="rounded text-[#e87a00] focus:ring-[#e87a00]">
+                <input type="checkbox" id="editFacturado" onchange="toggleCampoFactura(); refrescarBadgesVistaDetalle();" class="rounded text-[#e87a00] focus:ring-[#e87a00]">
                 Marcar como facturado
               </label>
             </div>
@@ -2654,6 +2716,47 @@
       }
     }
 
+    function ribbonOdooClase(estado) {
+      switch (estado) {
+        case 'Reparado':
+          return 'bg-emerald-600 text-white border-emerald-700';
+        case 'Entregado':
+          return 'bg-[#18181b] text-white border-black';
+        case 'Esperando repuesto':
+          return 'bg-[#e87a00] text-white border-[#c86800]';
+        case 'Sin reparación':
+          return 'bg-red-600 text-white border-red-700';
+        case 'En diagnóstico':
+          return 'bg-slate-600 text-white border-slate-700';
+        default:
+          return 'bg-blue-600 text-white border-blue-700';
+      }
+    }
+
+    function colorCintaEstado(estado) {
+      switch (estado) {
+        case 'Reparado':
+          return '#10b981';
+        case 'Entregado':
+          return '#18181b';
+        case 'Esperando repuesto':
+          return '#e87a00';
+        case 'Sin reparación':
+          return '#ef4444';
+        case 'En diagnóstico':
+          return '#64748b';
+        default:
+          return '#3b82f6';
+      }
+    }
+
+    function aplicarCintaFichaDetalle(estado) {
+      const ficha = document.getElementById('vista-detalle-orden');
+      if (ficha) {
+        ficha.style.setProperty('--cinta-color', colorCintaEstado(estado));
+      }
+    }
+
     function construirUrlWhatsApp(orden, cliente, maquina) {
       const emp = obtenerEmpresa();
       const telLimpio = (cliente && cliente.telefono ? cliente.telefono : '').replace(/\D/g, '');
@@ -2722,7 +2825,7 @@
         const esPagado = o.estadoPago === 'Pagado';
 
         return `
-          <tr data-orden-row="${escapeHtml(o.numOrden)}" title="Clic para abrir la ficha completa de la orden" class="hover:bg-[#fff7ed]/70 align-top cursor-pointer transition">
+          <tr data-orden-row="${escapeHtml(o.numOrden)}" style="--cinta-color:${escapeHtml(colorCintaEstado(o.estado))}" title="Clic para abrir la ficha completa de la orden" class="cinta-estado-fila hover:bg-[#fff7ed]/70 align-top cursor-pointer transition">
             <td class="py-3 px-3 whitespace-nowrap" data-no-row-click="1">
               <a href="${escapeHtml(qrUrl)}" onclick="abrirEnlaceConsultaOrden('${escapeHtml(o.numOrden)}', event)" title="Abrir vista de estado para el cliente" class="block w-12 h-12 bg-white p-1 rounded-lg border border-slate-200 hover:border-[#e87a00] shadow-2xs transition cursor-pointer" data-qr-orden="${escapeHtml(o.numOrden)}"></a>
             </td>
@@ -2810,8 +2913,24 @@
 
     function refrescarBadgesVistaDetalle() {
       const box = document.getElementById('detalleBadgesRow');
-      if (!box) return;
       const estado = (document.getElementById('editEstado') && document.getElementById('editEstado').value) || 'Recibido';
+      aplicarCintaFichaDetalle(estado);
+
+      const badgeEsquina = document.getElementById('badgeEsquinaEstadoDetalle');
+      if (badgeEsquina) {
+        badgeEsquina.className = `ribbon-odoo-esquina text-xs font-extrabold uppercase border ${ribbonOdooClase(estado)}`;
+        const palabras = String(estado).trim().split(/\s+/).filter(Boolean);
+        if (palabras.length >= 2) {
+          const mitad = Math.ceil(palabras.length / 2);
+          const linea1 = palabras.slice(0, mitad).join(' ');
+          const linea2 = palabras.slice(mitad).join(' ');
+          badgeEsquina.innerHTML = `<span class="block">${escapeHtml(linea1)}</span><span class="block">${escapeHtml(linea2)}</span>`;
+        } else {
+          badgeEsquina.textContent = estado;
+        }
+      }
+
+      if (!box) return;
       const pago = (document.getElementById('editPago') && document.getElementById('editPago').value) || 'No pagado';
       const enGarantia = Boolean(document.getElementById('editEnGarantia') && document.getElementById('editEnGarantia').checked);
       const estadoRma = (document.getElementById('editEstadoRma') && document.getElementById('editEstadoRma').value) || 'No aplica';
@@ -2857,7 +2976,18 @@
 
         setTextoSeguro('detalleOrdenTitulo', `Orden ${o.numOrden}`);
         setTextoSeguro('badge-orden-activa', o.numOrden);
-        setTextoSeguro('detalleOrdenSub', `${cli ? cli.nombre + ' · Tel: ' + (cli.telefono || '—') : o.idCliente} · ${maq ? maq.marca + ' ' + maq.modelo : 'Equipo'} · IMEI/Serie: ${o.serie}`);
+        setTextoSeguro('detalleClienteIdBadge', cli ? cli.id : (o.idCliente || '—'));
+        setTextoSeguro('detalleClienteNombre', cli ? cli.nombre : (o.idCliente || 'Cliente'));
+        const contactoCli = [
+          cli && cli.telefono ? `Tel: ${cli.telefono}` : '',
+          cli && cli.dni ? `DNI: ${cli.dni}` : '',
+          cli && cli.email ? cli.email : ''
+        ].filter(Boolean).join(' · ') || 'Sin datos de contacto';
+        setTextoSeguro('detalleClienteContacto', contactoCli);
+
+        setTextoSeguro('detalleMaquinaSerieBadge', o.serie || '—');
+        setTextoSeguro('detalleMaquinaEquipo', maq ? `${maq.marca} ${maq.modelo}`.trim() : 'Equipo');
+        setTextoSeguro('detalleMaquinaExtra', `IMEI / Serie: ${o.serie || '—'}${o.pin ? ' · PIN: ' + o.pin : ''}`);
         setVal('editNumOrden', o.numOrden);
         setVal('editEstado', o.estado || 'Recibido');
         setVal('editPago', o.estadoPago || 'No pagado');
@@ -2896,7 +3026,7 @@
         if (errBox) errBox.classList.add('hidden');
         cancelarConfirmacionEliminarOrden();
 
-        const hist = Array.isArray(o.historial) && o.historial.length ? o.historial : [`${o.fechaEntrada} — Creada`];
+        const hist = Array.isArray(o.historial) && o.historial.length ? [...o.historial].reverse() : [`${o.fechaEntrada} — Creada`];
         const histEl = document.getElementById('editHistorialLista');
         if (histEl) {
           histEl.innerHTML = hist.map(h => `<li>• ${escapeHtml(h)}</li>`).join('');
@@ -2917,6 +3047,15 @@
     }
 
     window.abrirModalEditarOrden = abrirModalEditarOrden;
+
+    function toggleCampoFactura() {
+      const chk = document.getElementById('editFacturado');
+      const inputNum = document.getElementById('editNumFactura');
+      if (!chk || !inputNum) return;
+      if (chk.checked && !inputNum.value.trim()) {
+        inputNum.value = generarSiguienteNumFactura();
+      }
+    }
 
     function generarSiguienteNumFactura() {
       const año = new Date().getFullYear();
