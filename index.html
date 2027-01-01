@@ -510,7 +510,10 @@
             <button type="button" onclick="setFiltroEstado('Entregado')" data-filtro="Entregado" class="filter-pill text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Entregadas</button>
             <button type="button" onclick="setFiltroEstado('Sin reparación')" data-filtro="Sin reparación" class="filter-pill text-xs font-medium px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">Sin reparación</button>
           </div>
-          <p class="text-[11px] text-slate-500">Haz clic en cualquier orden para ver todos sus datos, editar o eliminar.</p>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500">
+            <span id="contadorFiltroOrdenes" class="font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">0 órdenes</span>
+            <span class="hidden md:inline">Clic en una orden para abrir su ficha completa.</span>
+          </div>
         </div>
       </div>
 
@@ -2818,6 +2821,10 @@
       });
 
       const tbody = document.getElementById('tbody-ordenes');
+      const contadorFiltro = document.getElementById('contadorFiltroOrdenes');
+      if (contadorFiltro) {
+        contadorFiltro.textContent = `${lista.length} ${lista.length === 1 ? 'orden' : 'órdenes'}`;
+      }
       if (lista.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">No hay órdenes que coincidan con el filtro.</td></tr>`;
         return;
