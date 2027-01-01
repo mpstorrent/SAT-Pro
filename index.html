@@ -56,6 +56,13 @@
       color: #ffffff;
       border-color: #18181b;
     }
+    mark.sat-match {
+      background-color: #ffedd5;
+      color: #9a3412;
+      font-weight: 700;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
     .resguardo-toggle.active {
       background-color: #e87a00;
       color: #ffffff;
@@ -1556,6 +1563,23 @@
         .replace(/'/g, '&#39;');
     }
 
+    function resaltarCoincidencia(texto, consulta = '') {
+      const limpio = String(texto ?? '');
+      const termino = String(consulta ?? '').trim();
+      if (!termino) return escapeHtml(limpio);
+
+      const escapadoRegex = termino.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escapadoRegex})`, 'gi');
+      const partes = limpio.split(regex);
+
+      return partes.map((parte, idx) => {
+        if (idx % 2 === 1) {
+          return `<mark class="sat-match">${escapeHtml(parte)}</mark>`;
+        }
+        return escapeHtml(parte);
+      }).join('');
+    }
+
     function formatearFecha(d = new Date()) {
       const fechaObj = d instanceof Date ? d : new Date(d);
       const val = Number.isNaN(fechaObj.getTime()) ? new Date() : fechaObj;
@@ -1840,10 +1864,10 @@
       let html = coincidencias.map(c => `
         <button type="button" onclick="seleccionarCliente('${escapeHtml(c.id)}')" class="w-full text-left px-3.5 py-2.5 hover:bg-[#fff7ed] border-b border-slate-100 last:border-b-0 flex items-center justify-between gap-2 transition">
           <div class="min-w-0">
-            <p class="text-sm font-semibold text-[#18181b] truncate">${escapeHtml(c.nombre)}</p>
-            <p class="text-xs text-[#4b5563] font-mono">${escapeHtml(c.telefono)}${c.dni ? ' · DNI: ' + escapeHtml(c.dni) : ''}${c.email ? ' · ' + escapeHtml(c.email) : ''}</p>
+            <p class="text-sm font-semibold text-[#18181b] truncate">${resaltarCoincidencia(c.nombre, q)}</p>
+            <p class="text-xs text-[#4b5563] font-mono">${resaltarCoincidencia(c.telefono, q)}${c.dni ? ' · DNI: ' + resaltarCoincidencia(c.dni, q) : ''}${c.email ? ' · ' + resaltarCoincidencia(c.email, q) : ''}</p>
           </div>
-          <span class="text-[11px] font-mono font-semibold bg-[#f8fafc] text-[#18181b] border border-slate-200 px-2 py-0.5 rounded shrink-0">${escapeHtml(c.id)}</span>
+          <span class="text-[11px] font-mono font-semibold bg-[#f8fafc] text-[#18181b] border border-slate-200 px-2 py-0.5 rounded shrink-0">${resaltarCoincidencia(c.id, q)}</span>
         </button>
       `).join('');
 
@@ -1998,10 +2022,10 @@
           <button type="button" onclick="seleccionarMaquina('${escapeHtml(m.serie)}')" class="w-full text-left px-3.5 py-2.5 hover:bg-[#fff7ed] border-b border-slate-100 last:border-b-0 flex items-center justify-between gap-2 transition">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <p class="text-sm font-semibold text-[#18181b] truncate">${escapeHtml(m.marca)} ${escapeHtml(m.modelo)}</p>
+                <p class="text-sm font-semibold text-[#18181b] truncate">${resaltarCoincidencia(m.marca, q)} ${resaltarCoincidencia(m.modelo, q)}</p>
                 ${esDelCliente ? '<span class="text-[10px] font-semibold bg-[#ffedd5] text-[#c86800] px-1.5 py-0.5 rounded">Del cliente</span>' : ''}
               </div>
-              <p class="text-xs text-[#4b5563] font-mono">IMEI/Serie: ${escapeHtml(m.serie)}${owner ? ' · ' + escapeHtml(owner.nombre) : ''}</p>
+              <p class="text-xs text-[#4b5563] font-mono">IMEI/Serie: ${resaltarCoincidencia(m.serie, q)}${owner ? ' · ' + escapeHtml(owner.nombre) : ''}</p>
             </div>
           </button>
         `;
@@ -2369,10 +2393,26 @@
               <a href="${escapeHtml(qrUrl)}" onclick="abrirEnlaceConsultaOrden('${escapeHtml(o.numOrden)}', event)" title="Abrir vista de estado para el cliente" class="block w-12 h-12 bg-white p-1 rounded-lg border border-slate-200 hover:border-[#e87a00] shadow-2xs transition cursor-pointer" data-qr-orden="${escapeHtml(o.numOrden)}"></a>
             </td>
             <td class="py-3 px-3 whitespace-nowrap">
-              <p class="font-mono font-bold text-slate-900 text-xs">${escapeHtml(o.numOrden)}</p>
+              <p class="font-mono font-bold text-slate-900 text-xs">${resaltarCoincidencia(o.numOrden, q)}</p>
               <p class="text-[11px] text-slate-500 font-mono mt-0.5">${escapeHtml(fechaEntradaCorto)}</p>
               ${fechaCierreCorto ? `<p class="text-[10px] text-emerald-700 font-mono">Fin: ${escapeHtml(fechaCierreCorto)}</p>` : ''}
               ${o.enGarantia ? `<span class="inline-block mt-1 text-[10px] font-bold uppercase bg-[#fff7ed] text-[#c86800] border border-[#e87a00]/40 px-1.5 py-0.5 rounded-md">Garantía/RMA</span>` : ''}
+            </td>
+            <td class="py-3 px-3 max-w-[160px]">
+              <p class="font-semibold text-slate-900 text-xs truncate">${resaltarCoincidencia(cli ? cli.nombre : o.idCliente, q)}</p>
+              <p class="text-[11px] text-slate-500 font-mono truncate">${resaltarCoincidencia(cli ? cli.telefono : o.idCliente, q)}</p>
+            </td>
+            <td class="py-3 px-3 max-w-[220px]">
+              <p class="font-semibold text-slate-800 text-xs truncate">${resaltarCoincidencia(maq ? `${maq.marca} ${maq.modelo}` : 'Equipo', q)}</p>
+              <p class="text-[11px] font-mono text-slate-500 truncate">${resaltarCoincidencia(o.serie, q)}</p>
+              <p class="text-xs text-slate-600 mt-0.5 truncate" title="${escapeHtml(o.averia)}">${resaltarCoincidencia(o.averia, q)}</p>
+              ${(o.estadoRma && o.estadoRma !== 'No aplica') || o.repuestoRef ? `<p class="text-[10px] text-[#4b5563] bg-[#f8fafc] border border-slate-200 rounded-md px-1.5 py-0.5 mt-1 font-mono truncate"><span class="font-semibold text-[#18181b]">RMA:</span> ${resaltarCoincidencia(o.estadoRma || 'No aplica', q)}${o.repuestoRef ? ' · ' + resaltarCoincidencia(o.repuestoRef, q) : ''}</p>` : ''}
+              ${o.solucion ? `<p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-md px-1.5 py-0.5 mt-1 truncate" title="${escapeHtml(o.solucion)}"><span class="font-semibold">Sol:</span> ${resaltarCoincidencia(o.solucion, q)}</p>` : ''}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${badgeEstadoClase(o.estado)}"><span class="w-1.5 h-1.5 rounded-full bg-current opacity-75"></span>${resaltarCoincidencia(o.estado, q)}</span>
+              <p class="text-[11px] text-slate-500 mt-1">Pago: <span class="font-semibold ${o.estadoPago === 'Pagado' ? 'text-emerald-700' : 'text-slate-700'}">${resaltarCoincidencia(o.estadoPago || 'No pagado', q)}</span></p>
+              ${o.facturado || o.numFactura ? `<p class="text-[10px] font-mono text-emerald-800 font-semibold mt-0.5 truncate max-w-[130px]">Fact: ${resaltarCoincidencia(o.numFactura || 'Sí', q)}</p>` : ''}
             </td>
             <td class="py-3 px-3 max-w-[160px]">
               <p class="font-semibold text-slate-900 text-xs truncate">${escapeHtml(cli ? cli.nombre : o.idCliente)}</p>
@@ -2904,10 +2944,10 @@
         const numOt = db.ordenes.filter(o => o.idCliente === c.id).length;
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-3 px-4 font-mono font-semibold text-slate-900">${escapeHtml(c.id)}</td>
-            <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(c.nombre)}</td>
-            <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(c.telefono)}${c.dni ? `<span class="block text-[11px] text-slate-400">DNI: ${escapeHtml(c.dni)}</span>` : ''}</td>
-            <td class="py-3 px-4 text-slate-600">${escapeHtml(c.email || '—')}</td>
+            <td class="py-3 px-4 font-mono font-semibold text-slate-900">${resaltarCoincidencia(c.id, q)}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${resaltarCoincidencia(c.nombre, q)}</td>
+            <td class="py-3 px-4 font-mono text-slate-600">${resaltarCoincidencia(c.telefono, q)}${c.dni ? `<span class="block text-[11px] text-slate-400">DNI: ${resaltarCoincidencia(c.dni, q)}</span>` : ''}</td>
+            <td class="py-3 px-4 text-slate-600">${resaltarCoincidencia(c.email || '—', q)}</td>
             <td class="py-3 px-4 text-center font-mono">${numEq}</td>
             <td class="py-3 px-4 text-center font-mono">${numOt}</td>
             <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(c.fecha)}</td>
@@ -2927,9 +2967,9 @@
         const numOt = db.ordenes.filter(o => o.serie === m.serie).length;
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-3 px-4 font-mono font-semibold text-slate-900">${escapeHtml(m.serie)}</td>
-            <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(m.marca)} ${escapeHtml(m.modelo)}</td>
-            <td class="py-3 px-4 text-slate-600">${cli ? `${escapeHtml(cli.nombre)} <span class="font-mono text-xs text-slate-400">(${escapeHtml(cli.id)})</span>` : '—'}</td>
+            <td class="py-3 px-4 font-mono font-semibold text-slate-900">${resaltarCoincidencia(m.serie, q)}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${resaltarCoincidencia(m.marca, q)} ${resaltarCoincidencia(m.modelo, q)}</td>
+            <td class="py-3 px-4 text-slate-600">${cli ? `${resaltarCoincidencia(cli.nombre, q)} <span class="font-mono text-xs text-slate-400">(${resaltarCoincidencia(cli.id, q)})</span>` : '—'}</td>
             <td class="py-3 px-4 text-center font-mono">${numOt}</td>
             <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(m.fecha)}</td>
           </tr>
