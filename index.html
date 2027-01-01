@@ -187,6 +187,9 @@
         <button type="button" onclick="cargarDesdeSheets(false)" title="Recargar datos desde Google Sheets (refleja filas eliminadas en Sheets)" class="ml-auto my-1 text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-3 py-1 rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer self-center">
           Bajar Sheets
         </button>
+        <button type="button" id="nav-detalle-orden" onclick="cambiarVista('detalle-orden')" class="hidden nav-tab px-4 py-2.5 text-sm font-semibold text-[#4b5563] whitespace-nowrap rounded-t-lg items-center gap-2">
+          Ficha Orden <span id="badge-orden-activa" class="text-xs font-mono bg-[#fff7ed] text-[#c86800] border border-[#e87a00]/30 px-2 py-0.5 rounded-full"></span>
+        </button>
       </nav>
     </div>
   </header>
@@ -539,6 +542,216 @@
       </div>
     </section>
 
+    <!-- VISTA 5: FICHA COMPLETA DE ORDEN (PÁGINA COMPLETA) -->
+    <section id="vista-detalle-orden" class="panel-card hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-200 bg-gradient-to-b from-white to-slate-50/60 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="cambiarVista('ordenes')" class="text-xs font-semibold bg-white hover:bg-slate-100 text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition cursor-pointer">
+              ← Volver al listado
+            </button>
+            <h2 id="detalleOrdenTitulo" class="text-xl font-bold text-[#18181b] font-mono">Orden</h2>
+          </div>
+          <p id="detalleOrdenSub" class="text-xs sm:text-sm text-[#4b5563]"></p>
+          <div id="detalleBadgesRow" class="flex flex-wrap items-center gap-2 pt-1"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btnDetalleResguardo" class="text-xs font-semibold bg-[#f8fafc] hover:bg-slate-200 text-[#18181b] border border-slate-200 px-3.5 py-2 rounded-lg transition cursor-pointer">
+            Ticket / Resguardo
+          </button>
+          <a id="btnDetalleWhatsApp" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3.5 py-2 rounded-lg transition inline-flex items-center gap-1.5">
+            Avisar WhatsApp
+          </a>
+          <button type="button" id="btnDetalleCopiarQR" class="text-xs font-semibold bg-white hover:bg-[#fff7ed] text-[#c86800] border border-[#e87a00]/35 px-3.5 py-2 rounded-lg transition cursor-pointer">
+            Copiar enlace QR
+          </button>
+        </div>
+      </div>
+
+      <form id="formEditarOrden" onsubmit="guardarEdicionOrden(event)" class="p-5 sm:p-7 space-y-6">
+        <input type="hidden" id="editNumOrden">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label for="editEstado" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Estado de la orden</label>
+            <select id="editEstado" onchange="refrescarBadgesVistaDetalle()" class="input-sat w-full px-3 py-2 text-sm rounded-lg bg-white">
+              <option value="Recibido">Recibido</option>
+              <option value="En diagnóstico">En diagnóstico</option>
+              <option value="Esperando repuesto">Esperando repuesto</option>
+              <option value="Reparado">Reparado (Finalizada)</option>
+              <option value="Entregado">Entregado (Cerrada)</option>
+              <option value="Sin reparación">Sin reparación (Cerrada)</option>
+            </select>
+          </div>
+          <div>
+            <label for="editPago" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Estado de pago</label>
+            <select id="editPago" onchange="refrescarBadgesVistaDetalle()" class="input-sat w-full px-3 py-2 text-sm rounded-lg bg-white">
+              <option value="No pagado">No pagado</option>
+              <option value="A cuenta">A cuenta</option>
+              <option value="Pagado">Pagado</option>
+            </select>
+          </div>
+          <div>
+            <label for="editPresupuesto" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Presupuesto (€)</label>
+            <input type="number" step="0.01" min="0" id="editPresupuesto" placeholder="0.00" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono">
+          </div>
+          <div>
+            <label for="editImporte" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Importe final (€)</label>
+            <input type="number" step="0.01" min="0" id="editImporte" placeholder="0.00" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div>
+            <label for="editPin" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">PIN / Patrón</label>
+            <input type="text" id="editPin" placeholder="Opcional" class="input-sat w-full px-3 py-2 text-sm rounded-lg font-mono">
+          </div>
+          <div class="lg:col-span-2">
+            <label for="editAveria" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Avería reportada</label>
+            <textarea id="editAveria" rows="2" placeholder="Descripción de la avería..." class="input-sat w-full px-3 py-2 text-sm rounded-lg resize-y"></textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#f8fafc] border border-slate-200 rounded-xl p-4">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#e87a00] mb-2">Checklist de Estado de Entrada</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editChecklist" value="Enciende" class="rounded text-[#e87a00]"> Enciende
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editChecklist" value="Táctil OK" class="rounded text-[#e87a00]"> Táctil OK
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editChecklist" value="Cámaras OK" class="rounded text-[#e87a00]"> Cámaras OK
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editChecklist" value="Carga OK" class="rounded text-[#e87a00]"> Carga OK
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editChecklist" value="Altavoz/Mic OK" class="rounded text-[#e87a00]"> Altavoz/Mic OK
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#c86800] bg-[#fff7ed] border border-[#e87a00]/30 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editChecklist" value="Golpes/Grietas" class="rounded text-[#e87a00]"> Golpes/Grietas
+              </label>
+              <label class="flex items-center gap-2 text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editChecklist" value="Humedad" class="rounded text-red-600"> Humedad
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#e87a00] mb-2">Accesorios Entregados</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editAccesorios" value="Sin accesorios" onchange="toggleSinAccesoriosEdit(this)" class="rounded text-[#e87a00]"> Sin accesorios
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editAccesorios" value="Funda" onchange="desmarcarSinAccesoriosEdit()" class="rounded text-[#e87a00]"> Funda
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editAccesorios" value="SIM" onchange="desmarcarSinAccesoriosEdit()" class="rounded text-[#e87a00]"> SIM
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editAccesorios" value="Tarjeta SD" onchange="desmarcarSinAccesoriosEdit()" class="rounded text-[#e87a00]"> Tarjeta SD
+              </label>
+              <label class="flex items-center gap-2 text-xs text-[#18181b] bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                <input type="checkbox" name="editAccesorios" value="Cargador" onchange="desmarcarSinAccesoriosEdit()" class="rounded text-[#e87a00]"> Cargador
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <label for="editSolucion" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Solución empleada / Piezas sustituidas</label>
+            <textarea id="editSolucion" rows="3" placeholder="Obligatorio al marcar como Reparado o Entregado..." class="input-sat w-full px-3 py-2 text-sm rounded-lg resize-y"></textarea>
+          </div>
+          <div>
+            <label for="editNotas" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">Notas de recepción / internas del técnico</label>
+            <textarea id="editNotas" rows="3" placeholder="Observaciones internas..." class="input-sat w-full px-3 py-2 text-sm rounded-lg resize-y"></textarea>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-[#f8fafc] border border-slate-200 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#e87a00]">Repuestos, Garantía y RMA</p>
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#18181b] cursor-pointer">
+                <input type="checkbox" id="editEnGarantia" onchange="refrescarBadgesVistaDetalle()" class="rounded text-[#e87a00] focus:ring-[#e87a00]">
+                Garantía / RMA
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="editRepuestoRef" class="block text-xs font-semibold text-slate-700 mb-1">Repuesto / Ref. RMA</label>
+                <input type="text" id="editRepuestoRef" placeholder="Ej. Módulo OLED · RMA-12" class="input-sat w-full px-3 py-1.5 text-xs rounded-lg bg-white font-mono">
+              </div>
+              <div>
+                <label for="editEstadoRma" class="block text-xs font-semibold text-slate-700 mb-1">Estado material / RMA</label>
+                <select id="editEstadoRma" onchange="refrescarBadgesVistaDetalle()" class="input-sat w-full px-3 py-1.5 text-xs rounded-lg bg-white">
+                  <option value="No aplica">No aplica</option>
+                  <option value="Pendiente pedir">Pendiente pedir</option>
+                  <option value="Pedido a proveedor">Pedido a proveedor</option>
+                  <option value="Recibido en taller">Recibido en taller</option>
+                  <option value="RMA en trámite">RMA en trámite</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-[#f8fafc] border border-slate-200 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#18181b]">Facturación</p>
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#18181b] cursor-pointer">
+                <input type="checkbox" id="editFacturado" onchange="refrescarBadgesVistaDetalle()" class="rounded text-[#e87a00] focus:ring-[#e87a00]">
+                Marcar como facturado
+              </label>
+            </div>
+            <div>
+              <label for="editNumFactura" class="block text-xs font-semibold text-slate-700 mb-1">Numeración de factura</label>
+              <input type="text" id="editNumFactura" oninput="refrescarBadgesVistaDetalle()" placeholder="Ej. FAC-2027-0001 (auto si vacío)" class="input-sat w-full px-3 py-1.5 text-xs rounded-lg bg-white font-mono uppercase">
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+          <div id="historialOrdenBox" class="lg:col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Historial de cambios</p>
+            <ul id="editHistorialLista" class="text-xs text-slate-600 space-y-1 font-mono max-h-28 overflow-y-auto"></ul>
+          </div>
+
+          <div class="bg-[#f8fafc] border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#18181b]">Código QR de la Orden</p>
+              <p id="editQrResumen" class="text-[11px] text-[#4b5563] font-mono break-all mt-1"></p>
+            </div>
+            <div id="editQrBox" class="w-20 h-20 bg-white p-1 rounded-lg border border-slate-200 shrink-0 flex items-center justify-center"></div>
+          </div>
+        </div>
+
+        <div id="errorModalEditar" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+        <div id="confirmarEliminarBox" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 space-y-2.5">
+          <p class="text-xs font-semibold text-red-900">¿Seguro que quieres eliminar esta orden de trabajo? Se quitará del listado y se sincronizará con Google Sheets.</p>
+          <div class="flex items-center justify-end gap-2">
+            <button type="button" onclick="cancelarConfirmacionEliminarOrden()" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">Mantener orden</button>
+            <button type="button" onclick="eliminarOrdenConfirmada()" class="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg">Sí, eliminar orden</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <button type="button" id="btnPedirEliminarOrden" onclick="solicitarEliminarOrden()" class="px-4 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition cursor-pointer">
+            Eliminar orden
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="cambiarVista('ordenes')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Volver</button>
+            <button type="submit" class="primary-btn px-5 py-2 text-sm font-semibold text-white rounded-lg shadow-sm cursor-pointer">Guardar Cambios</button>
+          </div>
+        </div>
+      </form>
+    </section>
   </main>
 
   <!-- MODAL: EDITAR / ELIMINAR CLIENTE -->
@@ -1898,10 +2111,17 @@
     }
 
     function cambiarVista(vista) {
-      ['nueva', 'ordenes', 'clientes', 'maquinas'].forEach(v => {
-        document.getElementById(`vista-${v}`).classList.toggle('hidden', v !== vista);
+      ['nueva', 'ordenes', 'clientes', 'maquinas', 'detalle-orden'].forEach(v => {
+        const sec = document.getElementById(`vista-${v}`);
+        if (sec) sec.classList.toggle('hidden', v !== vista);
         const tab = document.getElementById(`nav-${v}`);
-        if (tab) tab.classList.toggle('active', v === vista);
+        if (tab) {
+          tab.classList.toggle('active', v === vista);
+          if (v === 'detalle-orden') {
+            tab.classList.toggle('hidden', vista !== 'detalle-orden');
+            tab.classList.toggle('flex', vista === 'detalle-orden');
+          }
+        }
       });
       actualizarTodo();
     }
@@ -2499,9 +2719,10 @@
         const qrUrl = obtenerPayloadQR(o, cli, maq);
         const fechaEntradaCorto = formatearFechaHora(o.fechaEntrada);
         const fechaCierreCorto = o.fechaCierre ? formatearFechaHora(o.fechaCierre) : '';
+        const esPagado = o.estadoPago === 'Pagado';
 
         return `
-          <tr data-orden-row="${escapeHtml(o.numOrden)}" title="Clic para ver todos los datos, editar o eliminar" class="hover:bg-[#fff7ed]/70 align-top cursor-pointer transition">
+          <tr data-orden-row="${escapeHtml(o.numOrden)}" title="Clic para abrir la ficha completa de la orden" class="hover:bg-[#fff7ed]/70 align-top cursor-pointer transition">
             <td class="py-3 px-3 whitespace-nowrap" data-no-row-click="1">
               <a href="${escapeHtml(qrUrl)}" onclick="abrirEnlaceConsultaOrden('${escapeHtml(o.numOrden)}', event)" title="Abrir vista de estado para el cliente" class="block w-12 h-12 bg-white p-1 rounded-lg border border-slate-200 hover:border-[#e87a00] shadow-2xs transition cursor-pointer" data-qr-orden="${escapeHtml(o.numOrden)}"></a>
             </td>
@@ -2509,13 +2730,13 @@
               <p class="font-mono font-bold text-slate-900 text-xs">${resaltarCoincidencia(o.numOrden, q)}</p>
               <p class="text-[11px] text-slate-500 font-mono mt-0.5">${escapeHtml(fechaEntradaCorto)}</p>
               ${fechaCierreCorto ? `<p class="text-[10px] text-emerald-700 font-mono">Fin: ${escapeHtml(fechaCierreCorto)}</p>` : ''}
-              ${o.enGarantia ? `<span class="inline-block mt-1 text-[10px] font-bold uppercase bg-[#fff7ed] text-[#c86800] border border-[#e87a00]/40 px-1.5 py-0.5 rounded-md">Garantía/RMA</span>` : ''}
+              ${o.enGarantia ? `<span class="inline-flex items-center mt-1 text-[10px] font-bold uppercase bg-[#ffedd5] text-[#9a3412] border border-[#e87a00]/50 px-2 py-0.5 rounded-full">Garantía / RMA</span>` : ''}
             </td>
-            <td class="py-3 px-3 max-w-[160px]">
+            <td class="py-3 px-3 max-w-[165px]">
               <p class="font-semibold text-slate-900 text-xs truncate">${resaltarCoincidencia(cli ? cli.nombre : o.idCliente, q)}</p>
               <p class="text-[11px] text-slate-500 font-mono truncate">${resaltarCoincidencia(cli ? cli.telefono : o.idCliente, q)}</p>
             </td>
-            <td class="py-3 px-3 max-w-[220px]">
+            <td class="py-3 px-3 max-w-[230px]">
               <p class="font-semibold text-slate-800 text-xs truncate">${resaltarCoincidencia(maq ? `${maq.marca} ${maq.modelo}` : 'Equipo', q)}</p>
               <p class="text-[11px] font-mono text-slate-500 truncate">${resaltarCoincidencia(o.serie, q)}</p>
               <p class="text-xs text-slate-600 mt-0.5 truncate" title="${escapeHtml(o.averia)}">${resaltarCoincidencia(o.averia, q)}</p>
@@ -2523,25 +2744,16 @@
               ${o.solucion ? `<p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-md px-1.5 py-0.5 mt-1 truncate" title="${escapeHtml(o.solucion)}"><span class="font-semibold">Sol:</span> ${resaltarCoincidencia(o.solucion, q)}</p>` : ''}
             </td>
             <td class="py-3 px-3 whitespace-nowrap">
-              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${badgeEstadoClase(o.estado)}"><span class="w-1.5 h-1.5 rounded-full bg-current opacity-75"></span>${resaltarCoincidencia(o.estado, q)}</span>
-              <p class="text-[11px] text-slate-500 mt-1">Pago: <span class="font-semibold ${o.estadoPago === 'Pagado' ? 'text-emerald-700' : 'text-slate-700'}">${resaltarCoincidencia(o.estadoPago || 'No pagado', q)}</span></p>
-              ${o.facturado || o.numFactura ? `<p class="text-[10px] font-mono text-emerald-800 font-semibold mt-0.5 truncate max-w-[130px]">Fact: ${resaltarCoincidencia(o.numFactura || 'Sí', q)}</p>` : ''}
-            </td>
-            <td class="py-3 px-3 max-w-[160px]">
-              <p class="font-semibold text-slate-900 text-xs truncate">${escapeHtml(cli ? cli.nombre : o.idCliente)}</p>
-              <p class="text-[11px] text-slate-500 font-mono truncate">${escapeHtml(cli ? cli.telefono : o.idCliente)}</p>
-            </td>
-            <td class="py-3 px-3 max-w-[220px]">
-              <p class="font-semibold text-slate-800 text-xs truncate">${escapeHtml(maq ? `${maq.marca} ${maq.modelo}` : 'Equipo')}</p>
-              <p class="text-[11px] font-mono text-slate-500 truncate">${escapeHtml(o.serie)}</p>
-              <p class="text-xs text-slate-600 mt-0.5 truncate" title="${escapeHtml(o.averia)}">${escapeHtml(o.averia)}</p>
-              ${(o.estadoRma && o.estadoRma !== 'No aplica') || o.repuestoRef ? `<p class="text-[10px] text-[#4b5563] bg-[#f8fafc] border border-slate-200 rounded-md px-1.5 py-0.5 mt-1 font-mono truncate"><span class="font-semibold text-[#18181b]">RMA:</span> ${escapeHtml(o.estadoRma || 'No aplica')}${o.repuestoRef ? ' · ' + escapeHtml(o.repuestoRef) : ''}</p>` : ''}
-              ${o.solucion ? `<p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-md px-1.5 py-0.5 mt-1 truncate" title="${escapeHtml(o.solucion)}"><span class="font-semibold">Sol:</span> ${escapeHtml(o.solucion)}</p>` : ''}
-            </td>
-            <td class="py-3 px-3 whitespace-nowrap">
-              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${badgeEstadoClase(o.estado)}"><span class="w-1.5 h-1.5 rounded-full bg-current opacity-75"></span>${escapeHtml(o.estado)}</span>
-              <p class="text-[11px] text-slate-500 mt-1">Pago: <span class="font-semibold ${o.estadoPago === 'Pagado' ? 'text-emerald-700' : 'text-slate-700'}">${escapeHtml(o.estadoPago || 'No pagado')}</span></p>
-              ${o.facturado || o.numFactura ? `<p class="text-[10px] font-mono text-emerald-800 font-semibold mt-0.5 truncate max-w-[130px]">Fact: ${escapeHtml(o.numFactura || 'Sí')}</p>` : ''}
+              <div class="flex flex-col items-start gap-1">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeEstadoClase(o.estado)}">
+                  <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                  ${resaltarCoincidencia(o.estado, q)}
+                </span>
+                <span class="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full border ${esPagado ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200'}">
+                  Pago: ${resaltarCoincidencia(o.estadoPago || 'No pagado', q)}
+                </span>
+                ${o.facturado || o.numFactura ? `<span class="inline-flex items-center text-[10px] font-mono font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-full">Fact: ${resaltarCoincidencia(o.numFactura || 'Sí', q)}</span>` : ''}
+              </div>
             </td>
             <td class="py-3 px-3 text-right font-mono whitespace-nowrap">
               <p class="font-bold text-slate-900 text-xs">${formatearEuro(importeMostrar)}</p>
@@ -2596,6 +2808,34 @@
       }
     }
 
+    function refrescarBadgesVistaDetalle() {
+      const box = document.getElementById('detalleBadgesRow');
+      if (!box) return;
+      const estado = (document.getElementById('editEstado') && document.getElementById('editEstado').value) || 'Recibido';
+      const pago = (document.getElementById('editPago') && document.getElementById('editPago').value) || 'No pagado';
+      const enGarantia = Boolean(document.getElementById('editEnGarantia') && document.getElementById('editEnGarantia').checked);
+      const estadoRma = (document.getElementById('editEstadoRma') && document.getElementById('editEstadoRma').value) || 'No aplica';
+      const facturado = Boolean(document.getElementById('editFacturado') && document.getElementById('editFacturado').checked);
+      const numFactura = (document.getElementById('editNumFactura') && document.getElementById('editNumFactura').value.trim()) || '';
+
+      const badges = [
+        `<span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border ${badgeEstadoClase(estado)}"><span class="w-1.5 h-1.5 rounded-full bg-current"></span>${escapeHtml(estado)}</span>`,
+        `<span class="inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full border ${pago === 'Pagado' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200'}">Pago: ${escapeHtml(pago)}</span>`
+      ];
+
+      if (enGarantia) {
+        badges.push(`<span class="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full border bg-[#ffedd5] text-[#9a3412] border-[#e87a00]/50">Garantía / RMA</span>`);
+      }
+      if (estadoRma && estadoRma !== 'No aplica') {
+        badges.push(`<span class="inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full border bg-amber-50 text-amber-900 border-amber-200">Material: ${escapeHtml(estadoRma)}</span>`);
+      }
+      if (facturado || numFactura) {
+        badges.push(`<span class="inline-flex items-center font-mono text-xs font-bold px-3 py-1 rounded-full border bg-indigo-50 text-indigo-800 border-indigo-200">Factura: ${escapeHtml(numFactura || 'Sí')}</span>`);
+      }
+
+      box.innerHTML = badges.join('');
+    }
+
     function abrirModalEditarOrden(numOrden) {
       try {
         const o = db.ordenes.find(x => String(x.numOrden) === String(numOrden));
@@ -2615,8 +2855,9 @@
           if (el) el.checked = Boolean(checked);
         };
 
-        setTextoSeguro('tituloModalEditar', `Orden ${o.numOrden}`);
-        setTextoSeguro('subModalEditar', `${cli ? cli.nombre : o.idCliente} · ${maq ? maq.marca + ' ' + maq.modelo : o.serie} (${o.serie})`);
+        setTextoSeguro('detalleOrdenTitulo', `Orden ${o.numOrden}`);
+        setTextoSeguro('badge-orden-activa', o.numOrden);
+        setTextoSeguro('detalleOrdenSub', `${cli ? cli.nombre + ' · Tel: ' + (cli.telefono || '—') : o.idCliente} · ${maq ? maq.marca + ' ' + maq.modelo : 'Equipo'} · IMEI/Serie: ${o.serie}`);
         setVal('editNumOrden', o.numOrden);
         setVal('editEstado', o.estado || 'Recibido');
         setVal('editPago', o.estadoPago || 'No pagado');
@@ -2632,6 +2873,13 @@
         const esFacturado = Boolean(o.facturado || o.numFactura);
         setChk('editFacturado', esFacturado);
         setVal('editNumFactura', o.numFactura || '');
+
+        const btnRes = document.getElementById('btnDetalleResguardo');
+        if (btnRes) btnRes.onclick = () => abrirResguardo(o.numOrden);
+        const btnWa = document.getElementById('btnDetalleWhatsApp');
+        if (btnWa) btnWa.href = construirUrlWhatsApp(o, cli, maq);
+        const btnQr = document.getElementById('btnDetalleCopiarQR');
+        if (btnQr) btnQr.onclick = () => copiarEnlaceConsultaOrden(o.numOrden);
 
         const chkSet = new Set(Array.isArray(o.checklist) ? o.checklist : []);
         document.querySelectorAll('input[name="editChecklist"]').forEach(cb => {
@@ -2660,12 +2908,9 @@
           renderizarQR(document.getElementById('editQrBox'), qrPayload);
         } catch (_) {}
 
-        const modalEl = document.getElementById('modalEditarOrden');
-        if (modalEl) {
-          modalEl.classList.remove('hidden');
-        } else {
-          mostrarToast('No se encontró el modal de edición de orden.', 'error');
-        }
+        refrescarBadgesVistaDetalle();
+        cambiarVista('detalle-orden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         mostrarToast('Error al abrir la orden: ' + (err && err.message ? err.message : err), 'error');
       }
@@ -2766,7 +3011,7 @@
 
       guardarLocal();
       sincronizarOrdenConSheets(orden, nuevoEvento);
-      cerrarModal('modalEditarOrden');
+      cambiarVista('ordenes');
       actualizarTodo();
       mostrarToast(`Orden ${numOrden} actualizada.`, 'ok');
     }
@@ -2790,7 +3035,7 @@
       if (db.ordenes.length === antes) return;
 
       guardarLocal();
-      cerrarModal('modalEditarOrden');
+      cambiarVista('ordenes');
       actualizarTodo();
       sincronizarTodoConSheets(true);
       mostrarToast(`Orden ${numOrden} eliminada.`, 'ok');
@@ -3464,7 +3709,7 @@
 
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') {
-        ['modalCliente', 'modalMaquina', 'modalEditarCliente', 'modalEditarMaquina', 'modalEditarOrden', 'modalResguardo', 'modalEmpresa', 'modalOrdenCreada'].forEach(cerrarModal);
+        ['modalCliente', 'modalMaquina', 'modalEditarCliente', 'modalEditarMaquina', 'modalResguardo', 'modalEmpresa', 'modalOrdenCreada'].forEach(cerrarModal);
         document.getElementById('dropdownCliente').classList.add('hidden');
         document.getElementById('dropdownMaquina').classList.add('hidden');
       }
