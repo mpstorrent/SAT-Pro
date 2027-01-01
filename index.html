@@ -920,6 +920,9 @@
     </div>
   </div>
 
+  <!-- CONTENEDOR DE TOASTS DE CONFIRMACIÓN -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none no-print"></div>
+
   <script>
     const STORAGE_KEY = 'sat_pro_db_v1';
     // Si alojas este HTML fuera de Apps Script (ej. GitHub Pages), pega aquí la URL de tu Web App desplegada:
@@ -1201,6 +1204,30 @@
       document.getElementById('empCondiciones').value = def.condicionesA4;
     }
 
+    function mostrarToast(mensaje, tipo = 'ok') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const estilos = {
+        ok: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+        error: 'bg-red-900 text-red-50 border-red-700',
+        info: 'bg-[#18181b] text-white border-slate-700'
+      };
+      toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs font-medium shadow-lg transition-all duration-300 opacity-0 translate-y-2 ${estilos[tipo] || estilos.info}`;
+      toast.textContent = mensaje;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
     function guardarConfigEmpresa(e) {
       e.preventDefault();
       const nombre = document.getElementById('empNombre').value.trim();
@@ -1220,6 +1247,7 @@
       guardarLocal();
       aplicarDatosEmpresaUI();
       cerrarModal('modalEmpresa');
+      mostrarToast('Datos de empresa guardados correctamente.', 'ok');
     }
 
     function datosDemo() {
@@ -2006,15 +2034,32 @@
       try {
         if (window.google && google.script && google.script.run) {
           google.script.run
-            .withFailureHandler(() => {})
+            .withSuccessHandler(() => mostrarToast(`Orden ${orden.numOrden} sincronizada con Sheets.`, 'ok'))
+            .withFailureHandler(() => mostrarToast(`Error al sincronizar ${orden.numOrden} con Sheets.`, 'error'))
             .actualizarOrdenEnSheets(payload);
         } else if (SHEETS_WEBAPP_URL) {
           fetch(SHEETS_WEBAPP_URL, {
             method: 'POST',
-            mode: 'no-cors',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ action: 'actualizarOrden', payload })
-          }).catch(() => {});
+          })
+            .then(async (r) => {
+              const texto = await r.text();
+              let data = null;
+              try { data = JSON.parse(texto); } catch (_) {}
+              if (data && data.ok) {
+                mostrarToast(`Orden ${orden.numOrden} guardada en Google Sheets.`, 'ok');
+              } else {
+                const errMsg = data && data.error ? data.error : `HTTP ${r.status}`;
+                actualizarEstadoSyncUI('Error OT: ' + errMsg, true);
+                mostrarToast('Error en Sheets: ' + errMsg, 'error');
+              }
+            })
+            .catch(err => {
+              const errMsg = err.message || 'Error de red/CORS';
+              actualizarEstadoSyncUI('Error red OT: ' + errMsg, true);
+              mostrarToast('No se pudo conectar con Sheets: ' + errMsg, 'error');
+            });
         }
       } catch (e) {
         // Sin conexión o entorno de vista previa local: se mantiene en localStorage
@@ -2057,23 +2102,29 @@
         if (icono) icono.classList.remove('animate-spin');
         setPuntoSyncVerde(true);
         actualizarEstadoSyncUI(`Sync: ${formatearFechaHora()}`);
+        if (!silencioso) {
+          mostrarToast('Sincronización completada con Google Sheets.', 'ok');
+        }
       };
 
-      const finalizarSinConexion = () => {
+      const finalizarSinConexion = (detalleError = '') => {
         if (btn) btn.disabled = false;
         if (icono) icono.classList.remove('animate-spin');
         setPuntoSyncVerde(false);
         actualizarEstadoSyncUI(
-          silencioso ? `Local (${formatearFechaHora()})` : 'Guardado local (sin URL/Apps Script)',
-          false
+          detalleError ? `Error: ${detalleError}` : (silencioso ? `Local (${formatearFechaHora()})` : 'Guardado local (sin URL/Apps Script)'),
+          Boolean(detalleError)
         );
+        if (!silencioso) {
+          mostrarToast(detalleError ? `Error de sincronización: ${detalleError}` : 'Guardado solo en local (sin conexión a Sheets).', detalleError ? 'error' : 'info');
+        }
       };
 
       try {
         if (window.google && google.script && google.script.run) {
           google.script.run
             .withSuccessHandler(() => finalizarOk())
-            .withFailureHandler(() => finalizarSinConexion())
+            .withFailureHandler((err) => finalizarSinConexion(err && err.message ? err.message : 'Error Apps Script'))
             .sincronizarBaseCompleta(snapshot);
           return;
         }
@@ -2081,19 +2132,30 @@
         if (SHEETS_WEBAPP_URL) {
           fetch(SHEETS_WEBAPP_URL, {
             method: 'POST',
-            mode: 'no-cors',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ action: 'sincronizarTodo', payload: snapshot })
           })
-            .then(() => finalizarOk())
-            .catch(() => finalizarSinConexion());
+            .then(async (r) => {
+              const texto = await r.text();
+              let data = null;
+              try { data = JSON.parse(texto); } catch (_) {}
+              if (data && data.ok) {
+                finalizarOk();
+              } else {
+                finalizarSinConexion(data && data.error ? data.error : `HTTP ${r.status}`);
+              }
+            })
+            .catch((err) => {
+              finalizarSinConexion(err.message || 'CORS/red');
+            });
           return;
         }
       } catch (e) {
-        // Fallback si no está disponible el entorno de Sheets
+        finalizarSinConexion(e.message || 'Error inesperado');
+        return;
       }
 
-      setTimeout(finalizarSinConexion, 250);
+      setTimeout(() => finalizarSinConexion(''), 250);
     }
 
     function iniciarAutoSyncSheets() {
@@ -2282,8 +2344,9 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        mostrarToast('Backup JSON descargado.', 'ok');
       } catch (e) {
-        // Ignorar errores de descarga en entornos restringidos
+        mostrarToast('No se pudo exportar el backup JSON.', 'error');
       }
     }
 
@@ -2309,8 +2372,10 @@
           guardarLocal();
           actualizarTodo();
           actualizarEstadoSyncUI('Backup importado');
+          mostrarToast('Backup JSON importado correctamente.', 'ok');
         } catch (err) {
           actualizarEstadoSyncUI('Error al leer JSON', true);
+          mostrarToast('Error al leer el archivo JSON.', 'error');
         } finally {
           event.target.value = '';
         }
