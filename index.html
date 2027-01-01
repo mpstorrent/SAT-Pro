@@ -131,19 +131,13 @@
           </div>
         </div>
         <div class="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <span id="estadoSyncSheets" class="text-[11px] font-mono text-[#4b5563] bg-[#f8fafc] border border-slate-200 px-2.5 py-1.5 rounded-lg" title="Estado de sincronización con Google Sheets">
+          <button type="button" id="estadoSyncSheets" onclick="mostrarInfoSyncToast()" class="text-[11px] font-mono text-[#4b5563] bg-[#f8fafc] hover:bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer" title="Ver información de sincronización y probar API">
             Sync: manual/10m
-          </span>
+          </button>
           <button type="button" id="btnSyncSheets" onclick="sincronizarTodoConSheets(false)" class="text-xs font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/40 px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer">
             <svg id="iconoSyncSheets" class="w-3.5 h-3.5 text-[#e87a00]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15"/></svg>
             Sincronizar Sheets
             <span id="puntoSyncVerde" class="hidden w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200 shrink-0" title="Sincronizado con Google Sheets"></span>
-          </button>
-          <button type="button" onclick="cargarDesdeSheets(false)" class="text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer" title="Descargar datos actuales desde Google Sheets">
-            Bajar Sheets
-          </button>
-          <button type="button" onclick="probarConexionSheets()" class="text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer" title="Comprobar si responde la URL de Apps Script">
-            Test API
           </button>
           <button type="button" onclick="abrirModalConfigEmpresa()" class="text-xs font-medium bg-white hover:bg-[#f8fafc] text-[#18181b] border border-slate-200 px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5 text-[#4b5563]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
@@ -2319,8 +2313,8 @@
         const fechaCierreCorto = o.fechaCierre ? formatearFechaHora(o.fechaCierre) : '';
 
         return `
-          <tr onclick="abrirModalEditarOrden('${escapeHtml(o.numOrden)}')" title="Clic para ver todos los datos, editar o eliminar" class="hover:bg-[#fff7ed]/60 align-top cursor-pointer transition">
-            <td class="py-2.5 px-3 whitespace-nowrap" onclick="event.stopPropagation()">
+          <tr data-orden-row="${escapeHtml(o.numOrden)}" title="Clic para ver todos los datos, editar o eliminar" class="hover:bg-[#fff7ed]/60 align-top cursor-pointer transition">
+            <td class="py-2.5 px-3 whitespace-nowrap" data-no-row-click="1">
               <a href="${escapeHtml(qrUrl)}" onclick="abrirEnlaceConsultaOrden('${escapeHtml(o.numOrden)}', event)" title="Abrir vista de estado para el cliente" class="block w-12 h-12 bg-white p-1 rounded border border-slate-200 hover:border-[#e87a00] transition cursor-pointer" data-qr-orden="${escapeHtml(o.numOrden)}"></a>
             </td>
             <td class="py-2.5 px-3 whitespace-nowrap">
@@ -2349,7 +2343,7 @@
               <p class="font-bold text-slate-900 text-xs">${formatearEuro(importeMostrar)}</p>
               <p class="text-[10px] text-slate-400">${Number(o.importeFinal) > 0 ? 'Final' : 'Estimado'}</p>
             </td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap" onclick="event.stopPropagation()">
+            <td class="py-2.5 px-3 text-right whitespace-nowrap" data-no-row-click="1">
               <div class="inline-flex items-center gap-1">
                 <button type="button" onclick="abrirModalEditarOrden('${escapeHtml(o.numOrden)}')" class="text-[11px] font-semibold bg-[#fff7ed] hover:bg-[#ffedd5] text-[#c86800] border border-[#e87a00]/30 px-2 py-1 rounded-lg transition">
                   Editar
@@ -2374,61 +2368,16 @@
           renderizarQR(box, obtenerPayloadQR(o, cli, maq));
         }
       });
-    }
 
-    function abrirModalEditarOrden(numOrden) {
-      const o = db.ordenes.find(x => x.numOrden === numOrden);
-      if (!o) return;
-      const cli = db.clientes.find(c => c.id === o.idCliente);
-      const maq = db.maquinas.find(m => m.serie === o.serie);
-
-      document.getElementById('tituloModalEditar').textContent = `Orden ${o.numOrden}`;
-      document.getElementById('subModalEditar').textContent = `${cli ? cli.nombre : o.idCliente} · ${maq ? maq.marca + ' ' + maq.modelo : o.serie} (${o.serie})`;
-      document.getElementById('editNumOrden').value = o.numOrden;
-      document.getElementById('editEstado').value = o.estado;
-      document.getElementById('editPago').value = o.estadoPago || 'No pagado';
-      document.getElementById('editPresupuesto').value = Number(o.presupuesto) > 0 ? o.presupuesto : '';
-      document.getElementById('editImporte').value = Number(o.importeFinal) > 0 ? o.importeFinal : '';
-      document.getElementById('editPin').value = o.pin || '';
-      document.getElementById('editAveria').value = o.averia || '';
-      document.getElementById('editSolucion').value = o.solucion || '';
-      document.getElementById('editNotas').value = o.notas || '';
-      document.getElementById('editEnGarantia').checked = Boolean(o.enGarantia);
-      document.getElementById('editRepuestoRef').value = o.repuestoRef || '';
-      document.getElementById('editEstadoRma').value = o.estadoRma || 'No aplica';
-      document.getElementById('editFacturado').checked = Boolean(o.facturado || o.numFactura);
-      document.getElementById('editNumFactura').value = o.numFactura || '';
-      toggleCampoFactura();
-
-      const chkLista = Array.isArray(o.checklist) ? o.checklist : [];
-      document.querySelectorAll('input[name="editChecklist"]').forEach(el => {
-        el.checked = chkLista.includes(el.value);
-      });
-
-      const accLista = Array.isArray(o.accesorios) && o.accesorios.length ? o.accesorios : ['Sin accesorios'];
-      document.querySelectorAll('input[name="editAccesorios"]').forEach(el => {
-        el.checked = accLista.includes(el.value);
-      });
-
-      document.getElementById('errorModalEditar').classList.add('hidden');
-      cancelarConfirmacionEliminarOrden();
-
-      const hist = Array.isArray(o.historial) && o.historial.length ? o.historial : [`${o.fechaEntrada} — Creada`];
-      document.getElementById('editHistorialLista').innerHTML = hist.map(h => `<li>• ${escapeHtml(h)}</li>`).join('');
-
-      const qrPayload = obtenerPayloadQR(o, cli, maq);
-      document.getElementById('editQrResumen').textContent = qrPayload;
-      renderizarQR(document.getElementById('editQrBox'), qrPayload);
-
-      document.getElementById('modalEditarOrden').classList.remove('hidden');
-    }
-
-    function toggleCampoFactura() {
-      const chk = document.getElementById('editFacturado');
-      const inputFac = document.getElementById('editNumFactura');
-      if (!chk || !inputFac) return;
-      if (chk.checked && !inputFac.value.trim()) {
-        inputFac.value = generarSiguienteNumFactura();
+      if (!tbody.dataset.rowClickBound) {
+        tbody.dataset.rowClickBound = '1';
+        tbody.addEventListener('click', function(ev) {
+          if (ev.target.closest('[data-no-row-click]') || ev.target.closest('a, button')) return;
+          const tr = ev.target.closest('tr[data-orden-row]');
+          if (!tr) return;
+          const numOrden = tr.getAttribute('data-orden-row');
+          if (numOrden) abrirModalEditarOrden(numOrden);
+        });
       }
     }
 
@@ -2619,8 +2568,16 @@
       if (!el) return;
       el.textContent = texto;
       el.className = esError
-        ? 'text-[11px] font-mono text-red-700 bg-red-50 border border-red-200 px-2.5 py-1.5 rounded-lg'
-        : 'text-[11px] font-mono text-[#4b5563] bg-[#f8fafc] border border-slate-200 px-2.5 py-1.5 rounded-lg';
+        ? 'text-[11px] font-mono text-red-700 bg-red-50 border border-red-200 px-2.5 py-1.5 rounded-lg cursor-pointer'
+        : 'text-[11px] font-mono text-[#4b5563] bg-[#f8fafc] hover:bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg cursor-pointer';
+    }
+
+    function mostrarInfoSyncToast() {
+      const el = document.getElementById('estadoSyncSheets');
+      const estadoTexto = el ? el.textContent.trim() : 'Sync: manual/10m';
+      const resumen = `Órdenes: ${db.ordenes.length} · Clientes: ${db.clientes.length} · Máquinas: ${db.maquinas.length}`;
+      mostrarToast(`${estadoTexto} | ${resumen}`, 'info');
+      probarConexionSheets();
     }
 
     function sincronizarTodoConSheets(silencioso = false) {
