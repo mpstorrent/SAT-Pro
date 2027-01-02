@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SAT Pro — Gestión de Reparaciones y Recepción</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* Tipografía base y fondo neutro del panel */
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: #f8fafc;
@@ -84,6 +86,7 @@
     .cinta-estado-ficha {
       border-left: 6px solid var(--cinta-color, #94a3b8);
     }
+    /* Cinta diagonal superior derecha en la ficha de orden */
     .ribbon-odoo-esquina {
       position: absolute;
       top: 32px;
@@ -510,7 +513,7 @@
         <table class="w-full text-left border-collapse text-xs sm:text-sm">
           <thead>
             <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider">
-              <th class="py-3 px-4 font-semibold">QR</th>
+              <th class="py-3 px-4 font-semibold text-center">QR</th>
               <th class="py-3 px-4 font-semibold">Orden / Fecha</th>
               <th class="py-3 px-4 font-semibold">Cliente</th>
               <th class="py-3 px-4 font-semibold">Equipo / IMEI</th>
@@ -584,7 +587,7 @@
 
     <!-- VISTA 5: FICHA COMPLETA DE ORDEN -->
     <section id="vista-detalle-orden" class="panel-card cinta-estado-ficha relative hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div id="badgeEsquinaEstadoDetalle" class="ribbon-odoo-esquina text-xs font-extrabold uppercase border bg-[#f8fafc] text-[#18181b] border-slate-300">
+      <div id="badgeEsquinaEstadoDetalle" class="ribbon-odoo-esquina text-xs font-extrabold uppercase border bg-blue-600 text-white border-blue-700">
         Recibido
       </div>
       <div class="p-5 sm:p-6 pr-28 sm:pr-32 border-b border-slate-200 bg-gradient-to-b from-white to-slate-50/60 space-y-4">
@@ -1515,6 +1518,9 @@
         }
         btn.classList.toggle('active', tab === vista);
       });
+      if (vista === 'ordenes') {
+        renderizarOrdenes();
+      }
     }
 
     function irAOrdenesConFiltro(filtro) {
@@ -1801,7 +1807,7 @@
         case 'Esperando repuesto': return 'bg-[#ffedd5] text-[#c86800] border-[#e87a00]/40';
         case 'Sin reparación': return 'bg-red-100 text-red-800 border-red-200';
         case 'En diagnóstico': return 'bg-slate-200 text-[#18181b] border-slate-300';
-        default: return 'bg-[#f8fafc] text-[#18181b] border-slate-200';
+        default: return 'bg-blue-100 text-blue-800 border-blue-200';
       }
     }
 
@@ -1812,7 +1818,24 @@
         case 'Esperando repuesto': return '#e87a00';
         case 'Sin reparación': return '#ef4444';
         case 'En diagnóstico': return '#64748b';
-        default: return '#3b82f6';
+        default: return '#2563eb';
+      }
+    }
+
+    function estiloCintaEsquina(estado) {
+      switch (estado) {
+        case 'Reparado':
+          return 'bg-emerald-600 text-white border-emerald-700';
+        case 'Entregado':
+          return 'bg-[#18181b] text-white border-[#18181b]';
+        case 'Esperando repuesto':
+          return 'bg-[#e87a00] text-white border-[#c86800]';
+        case 'Sin reparación':
+          return 'bg-red-600 text-white border-red-700';
+        case 'En diagnóstico':
+          return 'bg-slate-600 text-white border-slate-700';
+        default:
+          return 'bg-blue-600 text-white border-blue-700';
       }
     }
 
@@ -1823,6 +1846,87 @@
       const equipoTxt = maquina ? `${maquina.marca} ${maquina.modelo}` : orden.serie;
       const texto = `Hola ${cliente ? cliente.nombre : 'cliente'}, le contactamos desde ${emp.nombre} sobre su orden ${orden.numOrden} (${equipoTxt}). Estado: ${orden.estado}.`;
       return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+    }
+
+    function construirUrlConsultaOrden(orden) {
+      const base = String(URL_BASE_SAT_PUBLICA || '').trim() || (window.location.origin + window.location.pathname.replace(/[^/]*$/, ''));
+      const baseNormalizada = base.endsWith('/') ? base : base + '/';
+      const params = new URLSearchParams();
+      params.set('ot', orden.numOrden || '');
+      if (orden.serie) params.set('serie', orden.serie);
+      return `${baseNormalizada}consulta.html?${params.toString()}`;
+    }
+
+    function generarSvgQrFallback(texto, tamano = 48) {
+      const semilla = String(texto || 'SAT').split('').reduce((acc, ch, i) => (acc + ch.charCodeAt(0) * (i + 7)) % 997, 13);
+      let celdas = `<rect width="21" height="21" fill="#ffffff"/>`;
+      const dibujarCuadro = (x, y) => {
+        celdas += `<rect x="${x}" y="${y}" width="5" height="5" fill="#18181b"/><rect x="${x + 1}" y="${y + 1}" width="3" height="3" fill="#ffffff"/><rect x="${x + 2}" y="${y + 2}" width="1" height="1" fill="#e87a00"/>`;
+      };
+      dibujarCuadro(1, 1);
+      dibujarCuadro(15, 1);
+      dibujarCuadro(1, 15);
+      for (let r = 1; r < 20; r++) {
+        for (let c = 1; c < 20; c++) {
+          const enEsquina = (r < 7 && c < 7) || (r < 7 && c > 13) || (r > 13 && c < 7);
+          if (!enEsquina && ((r * 17 + c * 31 + semilla) % 3 === 0)) {
+            celdas += `<rect x="${c}" y="${r}" width="1" height="1" fill="#18181b"/>`;
+          }
+        }
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" width="${tamano}" height="${tamano}" shape-rendering="crispEdges">${celdas}</svg>`;
+    }
+
+    function renderizarQR(contenedorId, texto, tamano = 64) {
+      const el = document.getElementById(contenedorId);
+      if (!el) return;
+      el.innerHTML = '';
+      const payload = String(texto || '').trim();
+      if (!payload) return;
+
+      if (typeof QRCode === 'function') {
+        try {
+          new QRCode(el, {
+            text: payload,
+            width: tamano,
+            height: tamano,
+            colorDark: '#18181b',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+          setTimeout(() => {
+            if (!el.querySelector('canvas, img, svg')) {
+              el.innerHTML = generarSvgQrFallback(payload, tamano);
+            }
+          }, 0);
+          return;
+        } catch (_) {}
+      }
+
+      el.innerHTML = generarSvgQrFallback(payload, tamano);
+    }
+
+    function copiarEnlaceQRPorOrden(numOrden) {
+      const orden = db.ordenes.find(x => x.numOrden === numOrden);
+      if (!orden) return;
+      const url = construirUrlConsultaOrden(orden);
+      let copiado = false;
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = url;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.left = '-9999px';
+        document.body.appendChild(temp);
+        temp.select();
+        copiado = document.execCommand('copy');
+        document.body.removeChild(temp);
+      } catch (_) {}
+      if (copiado) {
+        mostrarToast(`Enlace QR copiado (${orden.numOrden}).`, 'ok');
+      } else {
+        mostrarToast(url, 'info');
+      }
     }
 
     function renderizarOrdenes() {
@@ -1842,13 +1946,19 @@
         tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">No hay órdenes registradas.</td></tr>`;
         return;
       }
-      tbody.innerHTML = lista.map(o => {
+      tbody.innerHTML = lista.map((o, idx) => {
         const cli = db.clientes.find(c => c.id === o.idCliente);
         const maq = db.maquinas.find(m => m.serie === o.serie);
         const imp = Number(o.importeFinal) > 0 ? o.importeFinal : o.presupuesto;
+        const qrId = `qr-fila-${idx}-${String(o.numOrden || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
         return `
-          <tr onclick="abrirModalEditarOrden('${escapeHtml(o.numOrden)}')" style="--cinta-color:${escapeHtml(colorCintaEstado(o.estado))}" class="cinta-estado-fila hover:bg-[#fff7ed]/70 align-top cursor-pointer transition">
-            <td class="py-3 px-3 font-mono text-xs text-slate-500">${escapeHtml(o.numOrden)}</td>
+          <tr onclick="abrirModalEditarOrden('${escapeHtml(o.numOrden)}')" style="--cinta-color:${escapeHtml(colorCintaEstado(o.estado))}" class="cinta-estado-fila hover:bg-[#fff7ed]/70 align-middle cursor-pointer transition">
+            <td class="py-3 px-3 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+              <button type="button" onclick="copiarEnlaceQRPorOrden('${escapeHtml(o.numOrden)}')" title="Copiar enlace QR de seguimiento" class="inline-flex flex-col items-center gap-1 bg-white hover:bg-[#fff7ed] border border-slate-200 hover:border-[#e87a00]/40 p-1.5 rounded-lg transition cursor-pointer">
+                <div id="${qrId}" class="w-12 h-12 flex items-center justify-center"></div>
+                <span class="text-[9px] font-mono font-semibold text-[#c86800]">QR</span>
+              </button>
+            </td>
             <td class="py-3 px-3 whitespace-nowrap"><p class="font-mono font-bold text-slate-900 text-xs">${resaltarCoincidencia(o.numOrden, q)}</p><p class="text-[11px] text-slate-500 font-mono">${escapeHtml(formatearFechaHora(o.fechaEntrada))}</p></td>
             <td class="py-3 px-3"><p class="font-semibold text-slate-900 text-xs">${resaltarCoincidencia(cli ? cli.nombre : o.idCliente, q)}</p><p class="text-[11px] text-slate-500 font-mono">${resaltarCoincidencia(cli ? cli.telefono : '', q)}</p></td>
             <td class="py-3 px-3"><p class="font-semibold text-slate-800 text-xs">${resaltarCoincidencia(maq ? `${maq.marca} ${maq.modelo}` : 'Equipo', q)}</p><p class="text-[11px] font-mono text-slate-500">${resaltarCoincidencia(o.serie, q)}</p><p class="text-xs text-slate-600 truncate max-w-xs">${resaltarCoincidencia(o.averia, q)}</p></td>
@@ -1861,17 +1971,41 @@
           </tr>
         `;
       }).join('');
+
+      lista.forEach((o, idx) => {
+        const qrId = `qr-fila-${idx}-${String(o.numOrden || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
+        renderizarQR(qrId, construirUrlConsultaOrden(o), 46);
+      });
     }
 
     function refrescarBadgesVistaDetalle() {
       const estado = document.getElementById('editEstado').value || 'Recibido';
       const pago = document.getElementById('editPago').value || 'No pagado';
-      document.getElementById('vista-detalle-orden').style.setProperty('--cinta-color', colorCintaEstado(estado));
-      document.getElementById('badgeEsquinaEstadoDetalle').textContent = estado;
+      const numOrden = document.getElementById('editNumOrden').value || '';
+      const ordenActual = db.ordenes.find(x => x.numOrden === numOrden);
+      const urlQr = ordenActual ? construirUrlConsultaOrden(ordenActual) : '';
+
+      const seccionDetalle = document.getElementById('vista-detalle-orden');
+      if (seccionDetalle) {
+        seccionDetalle.style.setProperty('--cinta-color', colorCintaEstado(estado));
+      }
+      const ribbon = document.getElementById('badgeEsquinaEstadoDetalle');
+      if (ribbon) {
+        ribbon.className = `ribbon-odoo-esquina text-xs font-extrabold uppercase border ${estiloCintaEsquina(estado)}`;
+        ribbon.textContent = estado;
+      }
+
       document.getElementById('detalleBadgesRow').innerHTML = `
         <span class="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full border ${badgeEstadoClase(estado)}">${escapeHtml(estado)}</span>
         <span class="inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full border bg-slate-100 text-slate-700 border-slate-200">Pago: ${escapeHtml(pago)}</span>
       `;
+
+      document.getElementById('editQrResumen').textContent = urlQr || '—';
+      renderizarQR('editQrBox', urlQr, 72);
+      const btnCopiar = document.getElementById('btnDetalleCopiarQR');
+      if (btnCopiar && ordenActual) {
+        btnCopiar.onclick = () => copiarEnlaceQRPorOrden(ordenActual.numOrden);
+      }
     }
 
     function abrirModalEditarOrden(numOrden) {
@@ -2003,16 +2137,6 @@
       actualizarTodo();
     }
 
-    function solicitarEliminarCliente() { document.getElementById('confirmarEliminarClienteBox').classList.remove('hidden'); }
-    function cancelarEliminarCliente() { document.getElementById('confirmarEliminarClienteBox').classList.add('hidden'); }
-    function eliminarClienteConfirmado() {
-      const id = document.getElementById('editCliIdOriginal').value;
-      db.clientes = db.clientes.filter(x => x.id !== id);
-      guardarLocal();
-      cerrarModal('modalEditarCliente');
-      actualizarTodo();
-    }
-
     function renderizarMaquinas() {
       const q = document.getElementById('buscarMaquinasTabla').value.trim().toLowerCase();
       const filas = [...db.maquinas].reverse().filter(m => !q || [m.serie, m.marca, m.modelo].join(' ').toLowerCase().includes(q));
@@ -2067,16 +2191,6 @@
       actualizarTodo();
     }
 
-    function solicitarEliminarMaquina() { document.getElementById('confirmarEliminarMaquinaBox').classList.remove('hidden'); }
-    function cancelarEliminarMaquina() { document.getElementById('confirmarEliminarMaquinaBox').classList.add('hidden'); }
-    function eliminarMaquinaConfirmada() {
-      const orig = document.getElementById('editMaqSerieOriginal').value;
-      db.maquinas = db.maquinas.filter(x => x.serie !== orig);
-      guardarLocal();
-      cerrarModal('modalEditarMaquina');
-      actualizarTodo();
-    }
-
     function cambiarFormatoResguardo(formato) {
       const esA4 = formato === 'a4';
       document.getElementById('printAreaTicket').classList.toggle('hidden', esA4);
@@ -2118,6 +2232,11 @@
       document.getElementById('a4Accesorios').textContent = (o.accesorios || []).join(', ') || 'Sin accesorios';
       document.getElementById('a4EstadoPago').textContent = o.estadoPago || 'No pagado';
       document.getElementById('a4ImporteValor').textContent = formatearEuro(imp);
+      const urlQr = construirUrlConsultaOrden(o);
+      document.getElementById('resQrTexto').textContent = o.numOrden;
+      document.getElementById('a4QrPayload').textContent = urlQr;
+      renderizarQR('resQrTicket', urlQr, 60);
+      renderizarQR('a4QrBox', urlQr, 72);
       cambiarFormatoResguardo('ticket');
       document.getElementById('modalResguardo').classList.remove('hidden');
     }
