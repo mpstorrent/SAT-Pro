@@ -438,7 +438,11 @@
     }
 
     function obtenerTokenGuardado() {
-      return sessionStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+      try {
+        return sessionStorage.getItem(TOKEN_STORAGE_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+      } catch (_) {
+        return '';
+      }
     }
 
     function mostrarOverlayLogin(mostrar) {
@@ -468,13 +472,15 @@
         const json = await res.json();
         if (json && json.ok && json.token) {
           adminToken = json.token;
-          if (recordar) {
-            localStorage.setItem(TOKEN_STORAGE_KEY, adminToken);
-            sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-          } else {
-            sessionStorage.setItem(TOKEN_STORAGE_KEY, adminToken);
-            localStorage.removeItem(TOKEN_STORAGE_KEY);
-          }
+          try {
+            if (recordar) {
+              localStorage.setItem(TOKEN_STORAGE_KEY, adminToken);
+              sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+            } else {
+              sessionStorage.setItem(TOKEN_STORAGE_KEY, adminToken);
+              localStorage.removeItem(TOKEN_STORAGE_KEY);
+            }
+          } catch (_) {}
           mostrarOverlayLogin(false);
           cargarBDLocal();
           await cargarDesdeSheets(true);
@@ -494,8 +500,10 @@
     async function cerrarSesionAdmin() {
       const token = adminToken;
       adminToken = '';
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      try {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      } catch (_) {}
       mostrarOverlayLogin(true);
       if (token) {
         try {
@@ -785,7 +793,7 @@
       ord.averia = document.getElementById('detAveria').value.trim();
       ord.solucion = document.getElementById('detSolucion').value.trim();
 
-      const evento = `${new Date().toLocaleString('es-ES')} - Estado: ${ord.estado}`;
+      const evento = `${new Date().toLocaleDateString('es-ES')} - Estado: ${ord.estado}`;
       ord.historial = ord.historial ? `${ord.historial} | ${evento}` : evento;
 
       guardarBDLocal();
@@ -826,8 +834,8 @@
         estadoPago: 'No pagado',
         presupuesto: 0,
         importeFinal: 0,
-        fechaEntrada: new Date().toLocaleString('es-ES'),
-        historial: `${new Date().toLocaleString('es-ES')} - Orden creada`
+        fechaEntrada: new Date().toLocaleDateString('es-ES'),
+        historial: `${new Date().toLocaleDateString('es-ES')} - Orden creada`
       });
 
       guardarBDLocal();

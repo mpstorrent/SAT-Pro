@@ -37,17 +37,15 @@
 
     function formatearFechaCorta(valor) {
       if (!valor) return '';
-      if (/^\d{2}\/\d{2}\/\d{4}(\s+\d{2}:\d{2})?$/.test(String(valor).trim())) {
-        return String(valor).trim();
-      }
+      const str = String(valor).trim();
+      const matchCorta = str.match(/^(\d{2}\/\d{2}\/\d{4})/);
+      if (matchCorta) return matchCorta[1];
       const fecha = new Date(valor);
-      if (Number.isNaN(fecha.getTime())) return String(valor);
+      if (Number.isNaN(fecha.getTime())) return str;
       const dia = String(fecha.getDate()).padStart(2, '0');
       const mes = String(fecha.getMonth() + 1).padStart(2, '0');
       const anio = fecha.getFullYear();
-      const horas = String(fecha.getHours()).padStart(2, '0');
-      const mins = String(fecha.getMinutes()).padStart(2, '0');
-      return `${dia}/${mes}/${anio} ${horas}:${mins}`;
+      return `${dia}/${mes}/${anio}`;
     }
 
     function indiceProgresoEstado(estado) {
