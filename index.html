@@ -466,9 +466,15 @@
       try {
         const res = await fetch(SHEETS_WEBAPP_URL, {
           method: 'POST',
+          mode: 'cors',
+          redirect: 'follow',
+          cache: 'no-store',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action: 'login', user, pass })
         });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
         const json = await res.json();
         if (json && json.ok && json.token) {
           adminToken = json.token;
@@ -489,7 +495,7 @@
           errBox.classList.remove('hidden');
         }
       } catch (err) {
-        errBox.textContent = 'No se pudo conectar con Google Apps Script.';
+        errBox.textContent = 'No se pudo conectar con Google Apps Script (' + (err && err.message ? err.message : 'Error de red') + '). Revisa que la Web App esté desplegada con acceso "Cualquier persona".';
         errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
@@ -543,8 +549,11 @@
     async function cargarDesdeSheets(silencioso = false) {
       if (!adminToken) return;
       try {
-        const url = `${SHEETS_WEBAPP_URL}?token=${encodeURIComponent(adminToken)}`;
-        const res = await fetch(url, { method: 'GET', mode: 'cors', redirect: 'follow', credentials: 'omit' });
+        const url = `${SHEETS_WEBAPP_URL}?token=${encodeURIComponent(adminToken)}&_=${Date.now()}`;
+        const res = await fetch(url, { method: 'GET', mode: 'cors', redirect: 'follow', credentials: 'omit', cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
         const json = await res.json();
         if (json && json.authError) {
           cerrarSesionAdmin();
@@ -565,9 +574,44 @@
           if (sub) sub.textContent = 'Sincronizado: ' + new Date().toLocaleTimeString('es-ES');
           if (punto) punto.classList.remove('hidden');
           if (!silencioso) mostrarToast('Datos actualizados desde Google Sheets.', 'ok');
+        } else if (!silencioso) {
+          mostrarToast((json && json.error) || 'Respuesta inválida de Google Sheets.', 'error');
         }
-      } catch (_) {
-        if (!silencioso) mostrarToast('Error al leer desde Google Sheets.', 'error');
+      } catch (err) {
+        if (!silencioso) mostrarToast('Error al leer desde Google Sheets: ' + (err && err.message ? err.message : 'Red'), 'error');
+      }
+    }
+
+    async function sincronizarTodoConSheets(silencioso = false) {
+      if (!adminToken) return;
+      try {
+        const res = await fetch(SHEETS_WEBAPP_URL, {
+          method: 'POST',
+          mode: 'cors',
+          redirect: 'follow',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'sincronizarTodo', token: adminToken, payload: db })
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = await res.json();
+        if (json && json.authError) {
+          cerrarSesionAdmin();
+          return;
+        }
+        if (json && json.ok) {
+          const sub = document.getElementById('subtituloEstadoSync');
+          const punto = document.getElementById('puntoSyncVerde');
+          if (sub) sub.textContent = 'Sincronizado: ' + new Date().toLocaleTimeString('es-ES');
+          if (punto) punto.classList.remove('hidden');
+          if (!silencioso) mostrarToast('Sincronización completada.', 'ok');
+        } else {
+          if (!silencioso) mostrarToast((json && json.error) || 'No se pudo sincronizar.', 'error');
+        }
+      } catch (err) {
+        if (!silencioso) mostrarToast('Error de red al sincronizar: ' + (err && err.message ? err.message : 'Red'), 'error');
       }
     }
 
