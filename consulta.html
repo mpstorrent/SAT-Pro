@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Consulta de Reparación — SAT</title>
+  <title>Consulta de Orden — SAT Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -12,14 +12,45 @@
       background-color: #f8fafc;
       color: #18181b;
     }
+    .header-accent {
+      background: linear-gradient(90deg, #18181b 0%, #e87a00 50%, #f59e0b 100%);
+      height: 3px;
+      width: 100%;
+    }
   </style>
 </head>
-<body class="min-h-screen bg-[#f8fafc] text-[#18181b] px-4 py-8 flex items-center justify-center">
-  <div id="appConsulta" class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden"></div>
+<body class="min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="header-accent"></div>
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+      <div>
+        <h1 id="tituloTallerHeader" class="text-base sm:text-lg font-bold text-[#18181b]">SAT Pro — Seguimiento de Reparación</h1>
+        <p class="text-xs text-[#4b5563]">Consulta el estado actual de tu orden en tiempo real</p>
+      </div>
+      <span class="text-[11px] font-mono bg-[#fff7ed] text-[#c86800] border border-[#e87a00]/35 px-2.5 py-1 rounded-full">Estado en vivo</span>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div id="consultaErrorBox" class="hidden bg-red-50 border border-red-200 text-red-800 text-xs rounded-xl px-4 py-3"></div>
+    <div id="appConsulta"></div>
+  </main>
 
   <script>
-    const STORAGE_KEY = 'sat_pro_db_v1';
-    const SHEETS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwdydDpdS4BEPZUkrOVyayPZ4fdjUJpVqHZS6gBLJ4zoS16xScWviuCDDwqy69_KdZ3eg/exec';
+    window.addEventListener('error', function (event) {
+      const box = document.getElementById('consultaErrorBox');
+      if (box) {
+        box.textContent = 'Error: ' + (event && event.message ? event.message : 'Error inesperado');
+        box.classList.remove('hidden');
+      }
+    });
+
+    const SUPABASE_CONFIG = {
+      url: 'https://tpnqzhqbubhlnzntnrca.supabase.co',
+      anonKey: 'sb_publishable_GQbaC96pH_cZ7MoiJrN6LQ_jxa355bL',
+      table: 'sat_store',
+      rowId: 'principal'
+    };
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -31,40 +62,10 @@
     }
 
     function formatearEuro(val) {
-      const num = Number(val) || 0;
-      return num.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+      return (Number(val) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     }
 
-    function formatearFechaCorta(valor) {
-      if (!valor) return '';
-      const str = String(valor).trim();
-      const matchCorta = str.match(/^(\d{2}\/\d{2}\/\d{4})/);
-      if (matchCorta) return matchCorta[1];
-      const fecha = new Date(valor);
-      if (Number.isNaN(fecha.getTime())) return str;
-      const dia = String(fecha.getDate()).padStart(2, '0');
-      const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-      const anio = fecha.getFullYear();
-      return `${dia}/${mes}/${anio}`;
-    }
-
-    function indiceProgresoEstado(estado) {
-      switch (estado) {
-        case 'Recibido':
-          return 1;
-        case 'En diagnóstico':
-        case 'Esperando repuesto':
-          return 2;
-        case 'Reparado':
-          return 3;
-        case 'Entregado':
-          return 4;
-        default:
-          return 1;
-      }
-    }
-
-    function badgeEstadoClase(estado) {
+    function estilosEstado(estado) {
       switch (estado) {
         case 'Reparado':
           return 'bg-emerald-100 text-emerald-800 border-emerald-200';
@@ -77,165 +78,185 @@
         case 'En diagnóstico':
           return 'bg-slate-200 text-[#18181b] border-slate-300';
         default:
-          return 'bg-[#f8fafc] text-[#18181b] border-slate-200';
+          return 'bg-[#fff7ed] text-[#c86800] border-[#e87a00]/30';
       }
     }
 
-    function renderFicha(contenedor, d, cargando = false, errorMsg = '') {
-      const ot = d.ot || '';
-      const serie = d.serie || '';
-      const estado = d.estado || 'Recibido';
-      const pago = d.pago || 'No pagado';
-      const equipo = d.equipo || '';
-      const cliente = d.cliente || '';
-      const averia = d.averia || '';
-      const solucion = d.solucion || '';
-      const importe = formatearEuro(d.importe || 0);
-      const entrada = formatearFechaCorta(d.entrada || '');
-      const cierre = formatearFechaCorta(d.cierre || '');
-      const taller = d.taller || 'SAT';
-      const telTaller = d.telTaller || '';
-      const pasoActual = indiceProgresoEstado(estado);
-      const telHref = telTaller.replace(/[^\d+]/g, '');
+    function buscarOrden(datos, ot, serie) {
+      if (!datos || !Array.isArray(datos.ordenes)) return null;
+      const otBuscada = String(ot || '').trim().toUpperCase();
+      const serieBuscada = String(serie || '').trim().toUpperCase();
+      const orden = datos.ordenes.find(o => {
+        const coincideOt = String(o.numOrden || '').trim().toUpperCase() === otBuscada;
+        if (!coincideOt) return false;
+        if (!serieBuscada) return true;
+        return String(o.serie || '').trim().toUpperCase() === serieBuscada;
+      });
+      if (!orden) return null;
 
-      contenedor.innerHTML = `
-        <div class="bg-gradient-to-r from-[#18181b] via-[#1f2937] to-[#18181b] text-white px-5 py-4 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-[10px] uppercase tracking-widest text-[#fb923c] font-bold">Seguimiento de Orden</p>
-            <h1 class="text-lg font-bold leading-tight truncate mt-0.5">${escapeHtml(taller)}</h1>
-          </div>
-          <span class="font-mono text-xs font-bold bg-[#e87a00] text-white px-3 py-1.5 rounded-xl shadow-sm shrink-0">${escapeHtml(ot)}</span>
-        </div>
+      const clientes = Array.isArray(datos.clientes) ? datos.clientes : [];
+      const maquinas = Array.isArray(datos.maquinas) ? datos.maquinas : [];
+      const empresa = datos.empresa && typeof datos.empresa === 'object' ? datos.empresa : {};
+      const cli = clientes.find(c => c.id === orden.idCliente);
+      const maq = maquinas.find(m => String(m.serie || '').toUpperCase() === String(orden.serie || '').toUpperCase());
 
-        <div class="p-5 space-y-4">
-          ${cargando ? `
-            <div class="py-8 text-center space-y-1.5">
-              <p class="text-sm font-semibold text-[#18181b]">Consultando orden ${escapeHtml(ot)}...</p>
-              <p class="text-xs text-[#4b5563]">Verificando número de orden y número de serie.</p>
-            </div>
-          ` : errorMsg ? `
-            <div class="bg-red-50 border border-red-200 text-red-800 rounded-xl p-4 text-xs space-y-1">
-              <p class="font-bold">Orden no encontrada</p>
-              <p>${escapeHtml(errorMsg)}</p>
-            </div>
-          ` : `
-            <div class="flex items-center justify-between gap-3 bg-[#fff7ed]/70 border border-[#e87a00]/25 rounded-xl p-3.5">
-              <div>
-                <p class="text-[10px] uppercase tracking-wider font-bold text-[#9a3412]">Estado actual</p>
-                <p class="text-base font-bold text-[#18181b] mt-0.5">${escapeHtml(estado)}</p>
-              </div>
-              <span class="text-xs font-semibold px-3 py-1 rounded-full border shrink-0 ${badgeEstadoClase(estado)}">${escapeHtml(pago)}</span>
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="flex justify-between text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-                <span class="${pasoActual >= 1 ? 'text-[#e87a00]' : ''}">Recepción</span>
-                <span class="${pasoActual >= 2 ? 'text-[#e87a00]' : ''}">Taller</span>
-                <span class="${pasoActual >= 3 ? 'text-emerald-700' : ''}">Reparado</span>
-                <span class="${pasoActual >= 4 ? 'text-[#18181b]' : ''}">Entregado</span>
-              </div>
-              <div class="grid grid-cols-4 gap-1.5">
-                <div class="h-1.5 rounded-full ${pasoActual >= 1 ? 'bg-[#e87a00]' : 'bg-slate-200'}"></div>
-                <div class="h-1.5 rounded-full ${pasoActual >= 2 ? 'bg-[#e87a00]' : 'bg-slate-200'}"></div>
-                <div class="h-1.5 rounded-full ${pasoActual >= 3 ? 'bg-emerald-600' : 'bg-slate-200'}"></div>
-                <div class="h-1.5 rounded-full ${pasoActual >= 4 ? 'bg-[#18181b]' : 'bg-slate-200'}"></div>
-              </div>
-            </div>
-
-            <div class="bg-[#f8fafc] border border-slate-200/90 rounded-xl p-3.5 space-y-2.5 text-xs">
-              ${cliente ? `<div class="flex justify-between gap-3"><span class="text-[#4b5563]">Cliente</span><span class="font-semibold text-right text-[#18181b]">${escapeHtml(cliente)}</span></div>` : ''}
-              ${equipo ? `<div class="flex justify-between gap-3 border-t border-slate-200/70 pt-2"><span class="text-[#4b5563]">Equipo</span><span class="font-semibold text-right text-[#18181b]">${escapeHtml(equipo)}</span></div>` : ''}
-              ${serie ? `<div class="flex justify-between gap-3 border-t border-slate-200/70 pt-2"><span class="text-[#4b5563]">IMEI / Serie</span><span class="font-mono text-right text-slate-700">${escapeHtml(serie)}</span></div>` : ''}
-              ${entrada ? `<div class="flex justify-between gap-3 border-t border-slate-200/70 pt-2"><span class="text-[#4b5563]">Entrada</span><span class="font-mono text-right text-slate-700">${escapeHtml(entrada)}</span></div>` : ''}
-              ${cierre ? `<div class="flex justify-between gap-3 border-t border-slate-200/70 pt-2"><span class="text-[#4b5563]">Cierre</span><span class="font-mono text-right text-emerald-700 font-semibold">${escapeHtml(cierre)}</span></div>` : ''}
-              <div class="flex justify-between items-center gap-3 border-t border-slate-200 pt-2.5"><span class="text-[#4b5563] font-medium">Importe</span><span class="font-mono text-sm font-bold text-[#e87a00] text-right bg-white px-2.5 py-0.5 rounded-lg border border-[#e87a00]/25">${escapeHtml(importe)}</span></div>
-            </div>
-
-            ${averia ? `<div class="space-y-1.5"><p class="text-[10px] font-bold uppercase tracking-wider text-[#4b5563]">Avería reportada</p><p class="text-xs text-[#18181b] bg-white p-3 rounded-xl border border-slate-200 leading-relaxed">${escapeHtml(averia)}</p></div>` : ''}
-
-            ${solucion ? `<div class="space-y-1.5"><p class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Solución aplicada</p><p class="text-xs text-emerald-950 bg-emerald-50 p-3 rounded-xl border border-emerald-200 leading-relaxed">${escapeHtml(solucion)}</p></div>` : ''}
-          `}
-
-          <div class="border-t border-slate-100 pt-3.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4b5563]">
-            ${telTaller ? `<a href="tel:${escapeHtml(telHref)}" class="inline-flex items-center gap-1.5 font-semibold text-[#18181b] bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition">Tel: <span class="font-mono">${escapeHtml(telTaller)}</span></a>` : '<span>Consulta por OT y Serie</span>'}
-            <a href="index.html" class="font-semibold text-[#e87a00] hover:text-[#c86800] px-2.5 py-1.5 rounded-lg hover:bg-[#fff7ed] transition">Panel SAT</a>
-          </div>
-        </div>
-      `;
-    }
-
-    function buscarOrden(fuente, ot, serie) {
-      if (!fuente || !Array.isArray(fuente.ordenes)) return null;
-      const ord = fuente.ordenes.find(o =>
-        String(o.numOrden || '').trim().toUpperCase() === ot.toUpperCase() &&
-        (!serie || String(o.serie || '').trim().toUpperCase() === serie)
-      );
-      if (!ord) return null;
-      const cli = Array.isArray(fuente.clientes) ? fuente.clientes.find(c => c.id === ord.idCliente) : null;
-      const maq = Array.isArray(fuente.maquinas) ? fuente.maquinas.find(m => String(m.serie || '').toUpperCase() === String(ord.serie || '').toUpperCase()) : null;
-      const emp = fuente.empresa || {};
       return {
-        ot: ord.numOrden,
-        serie: ord.serie || serie,
-        estado: ord.estado || 'Recibido',
-        pago: ord.estadoPago || 'No pagado',
-        equipo: maq ? `${maq.marca} ${maq.modelo}`.trim() : 'Equipo',
-        cliente: cli ? cli.nombre : (ord.idCliente || ''),
-        averia: ord.averia || '',
-        solucion: ord.solucion || '',
-        importe: Number(ord.importeFinal) > 0 ? ord.importeFinal : (ord.presupuesto || 0),
-        entrada: ord.fechaEntrada || '',
-        cierre: ord.fechaCierre || '',
-        taller: emp.nombre || 'SAT',
-        telTaller: emp.telefono || ''
+        ot: orden.numOrden,
+        serie: orden.serie || '',
+        estado: orden.estado || 'Recibido',
+        pago: orden.estadoPago || 'No pagado',
+        equipo: maq ? `${maq.marca || ''} ${maq.modelo || ''}`.trim() : (orden.serie || 'Equipo'),
+        cliente: cli ? cli.nombre : (orden.idCliente || 'Cliente'),
+        averia: orden.averia || '—',
+        solucion: orden.solucion || '',
+        importe: Number(orden.importeFinal) > 0 ? Number(orden.importeFinal) : (Number(orden.presupuesto) || 0),
+        entrada: orden.fechaEntrada || '',
+        cierre: orden.fechaCierre || '',
+        taller: empresa.nombre || 'SAT Pro',
+        telTaller: empresa.telefono || ''
       };
     }
 
-    window.onload = function() {
-      const params = new URLSearchParams(window.location.search);
-      const ot = (params.get('ot') || '').trim();
-      const serie = (params.get('serie') || '').trim().toUpperCase();
-      const contenedor = document.getElementById('appConsulta');
+    function renderFicha(contenedor, info, cargando = false, errorMsg = '') {
+      if (info && info.taller) {
+        const h1 = document.getElementById('tituloTallerHeader');
+        if (h1) h1.textContent = `${info.taller} — Seguimiento de Orden`;
+      }
 
-      if (!ot) {
+      if (cargando) {
         contenedor.innerHTML = `
-          <div class="p-6 text-center space-y-3">
-            <p class="text-xs font-bold uppercase tracking-wider text-[#e87a00]">Consulta SAT</p>
-            <h1 class="text-lg font-bold text-[#18181b]">Indica número de orden y serie</h1>
-            <p class="text-xs text-[#4b5563]">Escanea el código QR de tu resguardo para consultar el estado de tu equipo.</p>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-sm font-bold text-[#18181b]">${escapeHtml(info.ot || '')}</span>
+              <span class="text-xs text-[#e87a00] font-semibold">Consultando base de datos...</span>
+            </div>
+            <div class="h-4 bg-slate-100 rounded w-2/3 animate-pulse"></div>
+            <div class="h-4 bg-slate-100 rounded w-1/2 animate-pulse"></div>
           </div>
         `;
         return;
       }
 
-      let localData = null;
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) localData = JSON.parse(raw);
-      } catch (_) {}
-
-      const localMatch = buscarOrden(localData, ot, serie);
-      if (localMatch) {
-        renderFicha(contenedor, localMatch);
+      if (errorMsg) {
+        contenedor.innerHTML = `
+          <div class="bg-white rounded-2xl border border-red-200 shadow-sm p-6 space-y-2">
+            <p class="text-xs font-mono font-bold text-red-700">${escapeHtml(info.ot || 'Consulta')}</p>
+            <h2 class="text-base font-bold text-[#18181b]">No se pudo mostrar la orden</h2>
+            <p class="text-sm text-[#4b5563]">${escapeHtml(errorMsg)}</p>
+          </div>
+        `;
         return;
       }
 
-      renderFicha(contenedor, { ot, serie }, true);
+      contenedor.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 sm:p-6 border-b border-slate-200 bg-gradient-to-b from-white to-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-mono font-bold text-[#4b5563]">ORDEN DE TRABAJO</p>
+              <h2 class="text-xl font-mono font-bold text-[#18181b] mt-0.5">${escapeHtml(info.ot)}</h2>
+              ${info.entrada ? `<p class="text-xs font-mono text-[#4b5563] mt-0.5">Entrada: ${escapeHtml(info.entrada)}</p>` : ''}
+            </div>
+            <div class="text-right space-y-1.5">
+              <span class="inline-flex items-center text-xs font-bold px-3 py-1 rounded-full border ${estilosEstado(info.estado)}">${escapeHtml(info.estado)}</span>
+              <p class="text-xs text-[#4b5563]">Pago: <strong class="text-[#18181b]">${escapeHtml(info.pago)}</strong></p>
+            </div>
+          </div>
 
-      if (SHEETS_WEBAPP_URL) {
-        const urlConsulta = `${SHEETS_WEBAPP_URL}?action=consulta&ot=${encodeURIComponent(ot)}&serie=${encodeURIComponent(serie)}`;
-        fetch(urlConsulta, { method: 'GET', mode: 'cors', redirect: 'follow', credentials: 'omit' })
-          .then(r => r.json())
-          .then(json => {
-            if (json && json.ok && json.consulta) {
-              renderFicha(contenedor, json.consulta);
-            } else {
-              renderFicha(contenedor, { ot, serie }, false, (json && json.error) || `No se encontró la orden ${ot}${serie ? ' con serie ' + serie : ''}.`);
-            }
-          })
-          .catch(() => {
-            renderFicha(contenedor, { ot, serie }, false, 'No se pudo consultar el estado de la orden.');
+          <div class="p-5 sm:p-6 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-[#f8fafc] border border-slate-200 rounded-xl p-3.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-[#4b5563]">Cliente</p>
+                <p class="text-sm font-bold text-[#18181b] mt-1">${escapeHtml(info.cliente)}</p>
+              </div>
+              <div class="bg-[#f8fafc] border border-slate-200 rounded-xl p-3.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-[#e87a00]">Equipo / IMEI-Serie</p>
+                <p class="text-sm font-bold text-[#18181b] mt-1">${escapeHtml(info.equipo)}</p>
+                <p class="text-xs font-mono text-[#4b5563] mt-0.5">${escapeHtml(info.serie || '—')}</p>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-4 space-y-3">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-[#4b5563]">Avería reportada</p>
+                <p class="text-sm text-[#18181b] mt-1 whitespace-pre-line">${escapeHtml(info.averia)}</p>
+              </div>
+              ${info.solucion ? `
+                <div class="pt-3 border-t border-slate-100">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Solución / Trabajo realizado</p>
+                  <p class="text-sm text-[#18181b] mt-1 whitespace-pre-line">${escapeHtml(info.solucion)}</p>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#fff7ed]/60 border border-[#e87a00]/25 rounded-xl px-4 py-3">
+              <div class="text-xs text-[#4b5563]">
+                ${info.telTaller ? `Taller: <strong class="text-[#18181b] font-mono">${escapeHtml(info.telTaller)}</strong>` : 'Servicio Técnico'}
+              </div>
+              <div class="text-sm font-bold text-[#18181b]">
+                Importe estimado / final: <span class="font-mono text-base text-[#c86800] ml-1">${formatearEuro(info.importe)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.onload = async function() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const ot = (params.get('ot') || '').trim();
+        const serie = (params.get('serie') || '').trim().toUpperCase();
+        const contenedor = document.getElementById('appConsulta');
+        if (!contenedor) return;
+
+        if (!ot) {
+          renderFicha(contenedor, {
+            ot: 'OT-2027-0001',
+            serie: '353351234512345',
+            estado: 'En diagnóstico',
+            pago: 'No pagado',
+            equipo: 'Samsung Galaxy S24',
+            cliente: 'Ejemplo Cliente',
+            averia: 'No enciende tras descarga profunda. Vista previa de demostración.',
+            solucion: '',
+            importe: 65,
+            entrada: '02/01/2027',
+            cierre: '',
+            taller: 'SAT Pro',
+            telTaller: ''
           });
+          return;
+        }
+
+        renderFicha(contenedor, { ot, serie }, true);
+
+        const endpoint = `${SUPABASE_CONFIG.url.replace(/\/+$/, '')}/rest/v1/${SUPABASE_CONFIG.table}?id=eq.${encodeURIComponent(SUPABASE_CONFIG.rowId)}&select=datos`;
+        const resp = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            'apikey': SUPABASE_CONFIG.anonKey,
+            'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          }
+        });
+
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+
+        const filas = await resp.json();
+        const datos = Array.isArray(filas) && filas[0] && filas[0].datos ? filas[0].datos : null;
+        const match = buscarOrden(datos, ot, serie);
+
+        if (match) {
+          renderFicha(contenedor, match);
+        } else {
+          renderFicha(contenedor, { ot, serie }, false, `No se encontró la orden ${ot}${serie ? ' con serie ' + serie : ''}.`);
+        }
+      } catch (err) {
+        const contenedor = document.getElementById('appConsulta');
+        if (contenedor) {
+          renderFicha(contenedor, { ot: 'OT-2027-0001' }, false, 'No se pudo consultar el estado en la base de datos.');
+        }
       }
     };
   </script>
